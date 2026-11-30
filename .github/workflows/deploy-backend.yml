@@ -33,6 +33,7 @@ jobs:
       - name: Tidy uploads (.gs -> .js, script address in pages)
         run: |
           EXEC="https://script.google.com/macros/s/$DEPLOYMENT_ID/exec"
+          mkdir -p backend
           for f in backend/*.gs; do [ -e "$f" ] && mv -f "$f" "${f%.gs}.js"; done
           sed -i "s#https://script.google.com/macros/s/A-REMPLIR-ADRESSE-DU-SCRIPT/exec#$EXEC#g" index.html equipe.html
           git config user.name "deploy-bot"; git config user.email "deploy-bot@users.noreply.github.com"
