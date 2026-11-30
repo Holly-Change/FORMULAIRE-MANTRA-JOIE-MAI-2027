@@ -808,9 +808,15 @@ li .ico-btn img { width: 24px; height: 24px; }
 
 /* ---------- Page Formulaires (assistant) ---------- */
 #vue-formulaires { font-size: 17px; }
-.fo-poles, .fo-onglets { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
-.fo-poles button, .fo-onglets button { min-height: 52px; padding: 10px 18px; font-size: 17px; font-weight: 700; border-radius: 14px; border: 2px solid #c9bfe0; background: #fff; color: #3b2a63; cursor: pointer; }
-.fo-poles button[aria-pressed="true"], .fo-onglets button[aria-selected="true"] { background: #5b3fa0; border-color: #5b3fa0; color: #fff; }
+.fo-etape { font-size: 18px; font-weight: 800; color: #3b2a63; margin: 18px 0 8px; }
+.fo-etape span { display: inline-block; width: 30px; height: 30px; line-height: 30px; text-align: center; border-radius: 50%; background: #5b3fa0; color: #fff; margin-right: 8px; font-size: 16px; }
+.fo-poles { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 8px; }
+.fo-poles button { min-height: 52px; padding: 10px 20px; font-size: 17px; font-weight: 700; border-radius: 999px; border: 2px solid #c9bfe0; background: #fff; color: #3b2a63; cursor: pointer; }
+.fo-poles button[aria-pressed="true"] { background: #efe9fb; border-color: #5b3fa0; color: #3b2a63; box-shadow: inset 0 0 0 1px #5b3fa0; }
+.fo-poles button[aria-pressed="true"]::before { content: "✓ "; }
+.fo-onglets { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0 0 18px; border-bottom: 3px solid #e2dcef; }
+.fo-onglets button { min-height: 52px; padding: 10px 16px; font-size: 17px; font-weight: 700; border: 0; border-bottom: 5px solid transparent; margin-bottom: -3px; background: transparent; color: #55496f; cursor: pointer; border-radius: 0; }
+.fo-onglets button[aria-selected="true"] { color: #3b2a63; border-bottom-color: #5b3fa0; background: #faf8ff; }
 .fo-carte { background: #fff; border: 1px solid #e2dcef; border-radius: 16px; padding: 18px; margin: 0 0 16px; }
 .fo-carte h2 { font-size: 20px; margin: 0 0 8px; }
 .fo-ligne { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 12px 0; border-top: 1px solid #eee8f7; align-items: baseline; }
@@ -1061,7 +1067,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.86-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.87-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -2897,12 +2903,13 @@ function dessinerFormulaires() {
   if (!poles.length) { zone.appendChild(el('p', 'compte', "Aucun pôle n'est disponible pour ton compte.")); return; }
   if (!poles.some((p) => p.nom === foPole)) foPole = poles[0].nom;
   const pole = poles.find((p) => p.nom === foPole);
-  zone.appendChild(el('p', 'fo-aide', 'Choisis un pôle, puis un onglet. Les boutons ✏️ servent à modifier.'));
   if (poles.length > 1) {
+    const e1 = el('p', 'fo-etape'); e1.appendChild(el('span', '', '1')); e1.appendChild(document.createTextNode('Choisis ton pôle')); zone.appendChild(e1);
     const bp = el('div', 'fo-poles'); bp.setAttribute('role', 'group'); bp.setAttribute('aria-label', 'Pôle');
     poles.forEach((p) => { const b = el('button', '', nomPole(p.nom)); b.type = 'button'; b.dataset.foPole = p.nom; b.setAttribute('aria-pressed', String(p.nom === foPole)); b.addEventListener('click', () => { foPole = p.nom; foEdition = false; dessinerFormulaires(); }); bp.appendChild(b); });
     zone.appendChild(bp);
   } else zone.appendChild(el('h2', '', 'Pôle ' + nomPole(pole.nom)));
+  const e2 = el('p', 'fo-etape'); e2.appendChild(el('span', '', poles.length > 1 ? '2' : '1')); e2.appendChild(document.createTextNode('Choisis ce que tu veux voir ou modifier')); zone.appendChild(e2);
   const onglets = [['reglages', 'Réglages'], ['f1', 'Formulaire 1 : candidature'], ['f2', 'Formulaire 2 : dossier final'], ['emails', 'Emails'], ['verifier', 'Vérifier']];
   const bo = el('div', 'fo-onglets'); bo.setAttribute('role', 'tablist');
   onglets.forEach((o) => { const b = el('button', '', o[1]); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.foOnglet = o[0]; b.setAttribute('aria-selected', String(o[0] === foOnglet)); b.addEventListener('click', () => { foOnglet = o[0]; foEdition = false; dessinerFormulaires(); }); bo.appendChild(b); });
