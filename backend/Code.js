@@ -108,7 +108,7 @@ function clesDeEdition_(props, prefixes) {
   });
 }
 
-const VERSION = 'v3.90-2027';
+const VERSION = 'v3.91-2027';
 
 const CATEGORIES = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 
@@ -247,6 +247,8 @@ const COLUMNS = [
 
   { key: "stand_electricity", label: "Électricité : appareils du stand", group: "standtech", width: 280 },
   { key: "stand_kw", label: "Électricité du stand : puissance totale (kW)", group: "standtech", width: 200 },
+
+  { key: "flying_musicians", label: "Musiciens volants", group: "artisttech", width: 260 },
 
   { key: "other_needs", label: "Autres besoins / contraintes", group: "technical", width: 320 },
 
@@ -446,6 +448,7 @@ function doPost(e) {
     if (data.kind === 'dossier_lookup') { stage = 'lookup'; return json_(rechercherDossier_(data)); }
     if (data.kind === 'contrat_benevole') { stage = 'contrat_benevole'; return json_(contratBenevoleDeposer_(data)); }
     if (data.kind === 'dossier_brouillon') { stage = 'brouillon'; return json_(brouillonDossier_(data)); }
+    if (data.kind === 'dossier_modifier_volants') { stage = 'modif-volants'; return json_(modifierVolantsDossier_(data)); }
     if (data.kind === 'dossier_modifier_accueil') { stage = 'modif-accueil'; return json_(modifierAccueilDossier_(data)); }
     if (data.kind === 'dossier_fichier') { stage = 'envoi-temporaire'; return json_(envoiTemporaireEcrire_(data)); }
     if (data.kind === 'dossier_fichier_retirer') { stage = 'envoi-temporaire'; return json_(envoiTemporaireRetirer_(data)); }
@@ -572,6 +575,7 @@ function doPost(e) {
     // L'attestation d'assurance responsabilité civile est demandée à tous les pôles sauf Artiste.
     if (category !== 'Artiste' && !data.insurance && clean_(data.insurance_note).length < 10) throw new Error("L'attestation d'assurance est obligatoire pour ce pôle : ajoute-la, ou explique pourquoi tu n'en as pas.");
     // IBAN (artistes et ateliers) : facultatif. Contrôlé et rangé à part avant de créer le moindre dossier Drive. Ignoré pour les autres pôles.
+    if (category === 'Artiste' && !clean_((data.technical || {}).volants)) throw new Error('Réponds à la question sur les musiciens volants : choisis des musiciens, ou « Aucun ».');
     if (ibanObligatoire_(category) && !clean_(data.iban)) throw new Error("L'IBAN est obligatoire : le versement se fait par virement bancaire.");
     if (clean_(data.iban) && IBAN_POLES.indexOf(category) >= 0) {
       if (!ibanValide_(data.iban)) throw new Error("Cet IBAN ne semble pas valide. Vérifie-le, ou laisse le champ vide et préviens ta référente.");
@@ -770,6 +774,8 @@ function doPost(e) {
       people_on_stage: clean_(tech.people),
 
       sound_connections: clean_(tech.sound),
+
+      flying_musicians: clean_(tech.volants),
 
       technical_sheet: techFile,
 
@@ -1043,7 +1049,7 @@ function columnsFor_(tab) {
 
   const profiles = ['instagram', 'facebook', 'website', 'other_link', 'video_url'];
 
-  const technical = tab === 'Artistes' ? ['duration', 'people_on_stage', 'sound_connections']
+  const technical = tab === 'Artistes' ? ['duration', 'people_on_stage', 'sound_connections', 'flying_musicians']
 
     : tab === 'Ateliers' ? ['duration', 'people_on_stage', 'sound_connections', 'technical_sheet', 'workshop_duration', 'workshop_capacity', 'workshop_audio', 'workshop_electricity', 'workshop_kw']
 
@@ -2234,7 +2240,7 @@ function createSummary_(folder, row, assets, book, tab) {
 
 
 
-    const techKeys = ['duration', 'people_on_stage', 'sound_connections', 'workshop_duration', 'workshop_capacity',
+    const techKeys = ['duration', 'people_on_stage', 'sound_connections', 'flying_musicians', 'workshop_duration', 'workshop_capacity',
 
       'workshop_audio', 'workshop_electricity', 'workshop_kw', 'stand_width_m', 'stand_depth_m', 'stand_electricity', 'stand_kw', 'other_needs'];
 

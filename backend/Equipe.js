@@ -425,7 +425,7 @@ function eqPermission_(sess, op, data) {
   const interdit = function (msg) { return { ok: false, interdit: true, error: msg || "Ton compte n'a pas accès à cette partie." }; };
   if (op === 'fiche_pdf') return eqPeutPole_(sess, eqPoleDuDossier_(clean_(data.dossier))) ? null : interdit("Cette fiche n'est pas dans ton pôle.");   // v3.78 : la fiche PDF suit la règle du pôle comme le reste
   if (['list', 'list_participants', 'list_benevoles', 'stats', 'reglages_lire', 'mon_code_changer', 'admin_login', 'editions_lire', 'quota_lire'].indexOf(op) >= 0) return null;
-  if (['stats_detail', 'reglages_ecrire', 'donnees_ecrire', 'valeurs_validees_apercu', 'valeurs_validees_appliquer'].indexOf(op) >= 0) return interdit('Cette partie est réservée aux organisatrices principales.');
+  if (['stats_detail', 'reglages_ecrire', 'donnees_ecrire', 'valeurs_validees_apercu', 'valeurs_validees_appliquer', 'volants_apercu', 'volants_copier', 'volants_inviter'].indexOf(op) >= 0) return interdit('Cette partie est réservée aux organisatrices principales.');
   if (op === 'pole_ecrire') return eqPeutPole_(sess, clean_(data.nom)) && CATEGORIES.indexOf(clean_(data.nom)) >= 0 ? null : interdit('Tu ne peux modifier que les réglages de ton pôle.');
   if (op === 'email_exemple' || op === 'email_test_moi' || op === 'formulaires_verifier') return CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux voir que les formulaires de ton pôle.');
   if (op === 'texte_ecrire') return data.pole && CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux modifier que les textes de ton pôle.');
@@ -614,6 +614,9 @@ function equipe_(data) {
   if (op === 'pole_ecrire') return eqVerrouille_(function () { const r = eqAvecRelance_(eqEcrirePole_(clean_(data.nom), data.champs)); if (r && r.ok) r.pole_raison = eqRaisonPoleNom_(clean_(data.nom)); return r; });
   if (op === 'email_reessayer') return eqVerrouille_(function () { return eqReessayerEmail_(clean_(data.id)); });
   if (op === 'valeurs_validees_apercu') return eqValeursValideesApercu_();
+  if (op === 'volants_apercu') return eqVolantsApercu_();
+  if (op === 'volants_copier') return eqVerrouille_(function () { return eqVolantsCopier_(); });
+  if (op === 'volants_inviter') return eqVerrouille_(function () { return eqVolantsInviter_(data.ids); });
   if (op === 'valeurs_validees_appliquer') return eqVerrouille_(function () { return eqAvecRelance_(eqValeursValideesAppliquer_()); });
   if (op === 'email_exemple') return eqEmailExemple_(clean_(data.pole), clean_(data.cle));
   if (op === 'email_test_moi') return eqEmailTestMoi_(clean_(data.pole), clean_(data.cle), clean_(data.vers));
@@ -745,6 +748,66 @@ const EQ_LIBELLES_EMAIL = {
   refusee: 'Candidature refusée', final_recu: 'Dossier final reçu', confirmee: 'Participation confirmée', libre: 'Email libre'
 };
 
+// ---------- v3.91 : musiciens volants (réponses de la candidature copiées dans le dossier, puis question aux autres) ----------
+function eqVolantsCandidatures_() {
+  const feuille = classeur_().getSheetByName(P_TABS.CANDIDATURES);
+  const par = {};
+  if (!feuille || feuille.getLastRow() < 2) return par;
+  const v = feuille.getDataRange().getValues();
+  const colVol = v[0].map(String).indexOf('Musiciens volants'), colMail = v[0].map(String).indexOf('Email'), colPole = v[0].map(String).indexOf('Pôle');
+  if (colVol < 0 || colMail < 0) return par;
+  for (let i = 1; i < v.length; i++) {
+    const rep = String(v[i][colVol] || '').trim();
+    if (!rep || (colPole >= 0 && String(v[i][colPole]) !== 'Artiste')) continue;
+    par[String(v[i][colMail]).trim().toLowerCase()] = rep;
+  }
+  return par;
+}
+function eqVolantsListes_() {
+  const lignes = eqLireOnglet_('Artistes');
+  const cands = eqVolantsCandidatures_();
+  const copier = [], questionner = [], deja = [];
+  lignes.forEach(function (o) {
+    const id = String(o.submission_id || '');
+    if (!id) return;
+    const nom = String(o.name || '').trim() || (String(o.first_name || '') + ' ' + String(o.last_name || '')).trim();
+    if (String(o.flying_musicians || '').trim()) { deja.push({ id: id, nom: nom }); return; }
+    const rep = cands[String(o.email || '').trim().toLowerCase()];
+    if (rep) copier.push({ id: id, nom: nom, valeur: rep });
+    else questionner.push({ id: id, nom: nom, email: String(o.email || '') });
+  });
+  return { copier: copier, questionner: questionner, deja: deja };
+}
+function eqVolantsApercu_() {
+  const l = eqVolantsListes_();
+  return { ok: true, copier: l.copier, questionner: l.questionner.map(function (x) { return { id: x.id, nom: x.nom }; }), deja: l.deja.length };
+}
+function eqVolantsCopier_() {
+  const l = eqVolantsListes_();
+  const classeur = classeur_();
+  const f = creerOnglet_(classeur, ONGLET_MODIFS, ['Date', 'Id', 'Pôle', 'Projet', 'Champ', 'Avant', 'Après', 'Par'], []);
+  const date = Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm');
+  l.copier.forEach(function (x) {
+    updateExisting_(classeur, 'Artistes', { submission_id: x.id, flying_musicians: x.valeur });
+    f.appendRow([date, x.id, 'Artiste', x.nom, 'Musiciens volants', '', x.valeur, 'Équipe (copie de la candidature)']);
+  });
+  return { ok: true, copies: l.copier.length };
+}
+function eqVolantsInviter_(ids) {
+  const l = eqVolantsListes_();
+  const voulus = Array.isArray(ids) ? ids.map(String) : null;
+  let envoyes = 0; const erreurs = [];
+  l.questionner.forEach(function (x) {
+    if (voulus && voulus.indexOf(x.id) < 0) return;
+    const ligne = trouverSuivi_(x.id);
+    if (!ligne) { erreurs.push(x.nom + ' : introuvable dans Suivi'); return; }
+    const prepare = preparerEmail_('volants_question', ligne, false);
+    if (!prepare.ligneJournal || prepare.statut !== 'À envoyer') { erreurs.push(x.nom + ' : ' + (prepare.erreur || prepare.alerte || 'email impossible à préparer')); return; }
+    envoyerLigneJournal_(prepare.ligneJournal);
+    envoyes++;
+  });
+  return { ok: true, envoyes: envoyes, erreurs: erreurs };
+}
 function eqVerrouille_(travail) {
   const verrou = LockService.getScriptLock();
   if (!verrou.tryLock(30000)) return { ok: false, error: 'Un autre changement est en cours. Réessaie dans un instant.' };
@@ -2603,7 +2666,7 @@ function eqLicenceEcrire_(d) {
 }
 // ---------- Éditions : une édition = son Sheet, son dossier Drive, ses réglages et ses inscriptions. Une édition archivée se lit, elle ne s'écrit plus. ----------
 const EQ_STATUTS_EDITION = ['brouillon', 'ouverte', 'fermee', 'archivee'];
-const EQ_OPS_ECRITURE = ['creneau_ecrire', 'creneau_supprimer', 'lieu_ecrire', 'lieu_supprimer', 'info_ecrire', 'info_supprimer', 'contact_ecrire', 'contact_supprimer', 'programme_publier', 'invitations_envoyer', 'status', 'send_email', 'send_libre', 'email_reessayer', 'personne_ajouter', 'creer_suivi', 'pole_ecrire', 'reglages_ecrire', 'texte_ecrire', 'donnees_ecrire', 'contrat_envoyer', 'contrat_personne_retirer', 'contrat_personne_televerser', 'profil_supprimer', 'benevole_pole_definitif', 'intervention_decider', 'benevole_contrat_relancer', 'valeurs_validees_appliquer', 'nouvelle_edition', 'sauvegarde_restaurer'];
+const EQ_OPS_ECRITURE = ['creneau_ecrire', 'creneau_supprimer', 'lieu_ecrire', 'lieu_supprimer', 'info_ecrire', 'info_supprimer', 'contact_ecrire', 'contact_supprimer', 'programme_publier', 'invitations_envoyer', 'status', 'send_email', 'send_libre', 'email_reessayer', 'personne_ajouter', 'creer_suivi', 'pole_ecrire', 'reglages_ecrire', 'texte_ecrire', 'donnees_ecrire', 'contrat_envoyer', 'contrat_personne_retirer', 'contrat_personne_televerser', 'profil_supprimer', 'benevole_pole_definitif', 'intervention_decider', 'benevole_contrat_relancer', 'valeurs_validees_appliquer', 'volants_copier', 'volants_inviter', 'nouvelle_edition', 'sauvegarde_restaurer'];
 function eqEditionsLire_() {
   return { ok: true, courante: edition_().id, defaut: editionParDefaut_().id, editions: editionsLire_().map(function (x) { return { id: x.id, nom: x.nom, statut: x.statut, creee: x.creee || '' }; }) };
 }

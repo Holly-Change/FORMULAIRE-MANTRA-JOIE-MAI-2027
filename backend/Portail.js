@@ -158,6 +158,8 @@ const TEXTES_DEFAUT = [
     "Bonjour {prenom},\n\nMerci d'avoir proposé ton aide pour le festival.\n\n**Nous ne pouvons pas te proposer de place dans l'équipe pour cette édition.**\n\nMerci pour ton élan et ta générosité 💛\n\nL'équipe du {edition} 🌈"],
   ['invitation_nouvelle_edition', '{edition} • Tu es invité·e à candidater à nouveau 💛',
     "Bonjour {prenom},\n\n**Tu es invité·e à candidater à nouveau !** 💛\nMerci d'avoir fait partie d'une édition précédente. Nous préparons {edition} et nous serions heureux de te retrouver.\n\n**Comment faire ?**\n1. Ouvre ta candidature : [Ouvrir ma candidature]({lien_invitation})\n2. Tes informations sont déjà remplies : vérifie-les.\n3. Complète le reste, puis envoie.\n\nTu reçois ce message parce que tu as accepté d'être recontacté·e pour les prochaines éditions. Pour ne plus en recevoir, réponds simplement à cet email avec le mot STOP.\n\nL'équipe du {edition} 🌈"],
+  ['volants_question', '{edition} • Il manque une réponse dans ton dossier',
+    "Bonjour {prenom},\n\nIl manque une réponse dans ton dossier. Cela prend 1 minute.\n\n**La question :**\nVeux-tu être accompagné·e par des musiciens volants pendant ta prestation ?\n\nLe festival a la chance d'avoir des musiciens qui peuvent jouer avec les artistes.\n\n**Merci de choisir** les musiciens avec qui tu aimerais jouer. Si tu préfères n'en avoir aucun, tu peux choisir « Aucun ».\n\nTa demande n'est pas encore validée. Chaque musicien décidera ensuite s'il accepte de jouer avec toi.\n\n[Répondre à la question]({lien_modif_invite})\n\nMerci beaucoup,\nL'équipe du {edition} 🌈"],
   ['benevole_contrat_relance', '{edition} • Il manque ton contrat signé ✍️',
     "Bonjour {prenom},\n\nMerci encore de rejoindre l'équipe des bénévoles 💛\nIl nous manque ton contrat de bénévolat signé.\n\n[Envoyer mon contrat signé]({lien_contrat_benevole})\n\nC'est simple : une photo ou un PDF suffit.\n\nL'équipe du {edition} 🌈"],
 ];
@@ -1338,7 +1340,7 @@ function construireEmail_(cle, ligne) {
     edition: reglages.edition || FESTIVAL, lien_final: lienPerso || reglages.lien_formulaire_final, code_acces: codeAcces,
     date_limite: reglages.date_limite_dossier, date_reponses: reglages.date_reponses,
     interventions_retenues: interventionsRetenues_(ligne),
-    lien_modif_invite: (cle === 'final_recu' && !estBenevole && ligne['id'] && ['Artiste', 'Atelier'].indexOf(String(ligne['Pôle'])) >= 0) ? lienFinalPour_(ligne['id'], reglages.lien_formulaire_final) : '',
+    lien_modif_invite: ((cle === 'final_recu' || cle === 'volants_question') && !estBenevole && ligne['id'] && ['Artiste', 'Atelier'].indexOf(String(ligne['Pôle'])) >= 0) ? lienFinalPour_(ligne['id'], reglages.lien_formulaire_final) : '',
     lien_contrat_benevole: estBenevole ? lienContratBenevole_(ligne['id'], reglages.lien_formulaire_final) : '',
     lien_faq: reglages.lien_faq, lien_infos_pratiques: reglages.lien_infos_pratiques, lien_whatsapp: estBenevole ? reglages.lien_whatsapp_benevoles : (pole.whatsapp || reglages.lien_whatsapp),
     a_preparer: estBenevole ? '' : texteAPreparer_(ligne['Pôle'], pole, payant),
@@ -2967,7 +2969,7 @@ function viderEnvoisAbandonnes() {
 // Chaque modification est gardée dans l'onglet « Modifications dossier » et la référente du pôle reçoit un email.
 // =====================================================================
 const ONGLET_MODIFS = 'Modifications dossier';
-const RECU_CLES = ['post_title', 'artist_type', 'title_pro', 'subtitle', 'post_content', 'bio', 'member_1_name', 'member_1_bio', 'member_2_name', 'member_2_bio', 'member_3_name', 'member_3_bio', 'member_4_name', 'member_4_bio', 'member_5_name', 'member_5_bio', 'member_6_name', 'member_6_bio', 'member_7_name', 'member_7_bio', 'member_8_name', 'member_8_bio', 'instagram', 'facebook', 'website', 'other_link', 'video_url', 'duration', 'people_on_stage', 'sound_connections', 'workshop_duration', 'workshop_capacity', 'workshop_audio', 'workshop_electricity', 'workshop_kw', 'stand_width_m', 'stand_depth_m', 'stand_electricity', 'stand_kw', 'other_needs', 'insurance_note', 'hygiene_note'];
+const RECU_CLES = ['post_title', 'artist_type', 'title_pro', 'subtitle', 'post_content', 'bio', 'member_1_name', 'member_1_bio', 'member_2_name', 'member_2_bio', 'member_3_name', 'member_3_bio', 'member_4_name', 'member_4_bio', 'member_5_name', 'member_5_bio', 'member_6_name', 'member_6_bio', 'member_7_name', 'member_7_bio', 'member_8_name', 'member_8_bio', 'instagram', 'facebook', 'website', 'other_link', 'video_url', 'duration', 'people_on_stage', 'sound_connections', 'flying_musicians', 'workshop_duration', 'workshop_capacity', 'workshop_audio', 'workshop_electricity', 'workshop_kw', 'stand_width_m', 'stand_depth_m', 'stand_electricity', 'stand_kw', 'other_needs', 'insurance_note', 'hygiene_note'];
 const RECU_FICHIERS = [['contract_file', 'Contrat signé'], ['payment_proof', 'Preuve de paiement'], ['insurance_file', 'Attestation d’assurance'], ['hygiene_file', 'Justificatif d’hygiène']];
 
 // Date limite des modifications. Réglage au format jj/mm/aaaa ou aaaa-mm-jj ; vide = sans limite.
@@ -3009,7 +3011,35 @@ function dossierRecuResume_(d) {
     if (ligne.drive_folder) { const ph = findPhotos_(folderFromUrl_(ligne.drive_folder)); photos = { principale: ph.featured || '', galerie: ph.gallery || [], portraits: ph.portraits || [] }; }
   } catch (errPh) { Logger.log('Résumé reçu : photos : ' + errPh.message); }
   const lim = limiteModifAccueil_(d.pole);
-  return { date: String(ligne.timestamp || ''), photos: photos, items: items, accueil: String(ligne.accueil || ''), accueil_data: donnees, modifiable: ['Artiste', 'Atelier'].indexOf(d.pole) >= 0 && !lim.passee, limite: lim.texte, pole_accueil: ['Artiste', 'Atelier'].indexOf(d.pole) >= 0 };
+  return { date: String(ligne.timestamp || ''), photos: photos, items: items, accueil: String(ligne.accueil || ''), accueil_data: donnees, volants_manquant: d.pole === 'Artiste' && !String(ligne.flying_musicians || '').trim(), modifiable: ['Artiste', 'Atelier'].indexOf(d.pole) >= 0 && !lim.passee, limite: lim.texte, pole_accueil: ['Artiste', 'Atelier'].indexOf(d.pole) >= 0 };
+}
+// v3.91 : la question des musiciens volants, pour un dossier déjà reçu (lien personnel). Une seule réponse : des musiciens, ou « Aucun ».
+function volantsReponseValide_(v) {
+  const texte = clean_(v);
+  if (!texte) return { erreur: 'Réponds à la question : choisis des musiciens, ou « Aucun ».' };
+  const morceaux = texte.split(/\s*,\s*(?=Simon|Brice|Tania|Férenz|Sito|Aucun)/);
+  if (morceaux.indexOf('Aucun') >= 0 && morceaux.length > 1) return { erreur: '« Aucun » ne se choisit pas avec des musiciens.' };
+  return { texte: texte.slice(0, 500) };
+}
+function modifierVolantsDossier_(data) {
+  const d = dossierPourJeton_(clean_(data.token));
+  if (!d) throw new Error("Ce lien n'est plus valide. Demande un nouveau lien à ta référente.");
+  if (d.pole !== 'Artiste') throw new Error("Cette question ne concerne que les artistes.");
+  const tab = TABS[d.pole];
+  const classeur = classeur_();
+  const ligne = existingRow_(classeur, tab, d.id);
+  if (!ligne) throw new Error("Ton dossier final n'est pas encore reçu : remplis-le d'abord.");
+  const v = volantsReponseValide_(data.volants);
+  if (v.erreur) throw new Error(v.erreur);
+  const avant = String(ligne.flying_musicians || '');
+  const verrou = LockService.getScriptLock();
+  verrou.waitLock(25000);
+  try {
+    updateExisting_(classeur, tab, { submission_id: d.id, flying_musicians: v.texte });
+    const f = creerOnglet_(classeur, ONGLET_MODIFS, ['Date', 'Id', 'Pôle', 'Projet', 'Champ', 'Avant', 'Après', 'Par'], []);
+    f.appendRow([Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm'), String(d.id), String(d.pole), String(d.projet || ''), 'Musiciens volants', avant, v.texte, 'Participant']);
+  } finally { verrou.releaseLock(); }
+  return { ok: true, volants: v.texte, date: Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm') };
 }
 function modifierAccueilDossier_(data) {
   const d = dossierPourJeton_(clean_(data.token));
