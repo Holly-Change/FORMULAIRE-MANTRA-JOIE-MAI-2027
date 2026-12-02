@@ -1100,7 +1100,7 @@ html[lang=en] .note-en { display: block; }
    ne jamais les renommer sans changer le script Apps Script aussi.
    ================================================================ */
 const CONFIG = {
-  version:   'v3.91-2027',   // affiche en bas de page, doit correspondre au script
+  version:   'v3.93-2027',   // affiche en bas de page, doit correspondre au script
   festival:  'Festival Mantra Joie',
   scriptUrl: 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec',
   categories: ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'],
@@ -1164,14 +1164,14 @@ function majFil(n) {
   etapeMax = Math.max(etapeMax, k);
   document.querySelectorAll('#onglets-inscription button').forEach((b, idx) => {
     b.setAttribute('aria-selected', String(idx === k));
-    b.disabled = idx > etapeMax;
+    b.disabled = !APERCU && idx > etapeMax;
   });
   const cat = $('fil-categorie');
   if (etat.category) { cat.textContent = 'Ma catégorie : ' + etat.category + (etat.artist_type ? ' · ' + etat.artist_type : ''); cat.hidden = false; }
   else cat.hidden = true;
 }
 function allerOnglet(e) {
-  if (ETAPES.indexOf(e) > etapeMax) return;     // pas de saut en avant : chaque étape se valide avec « Continuer »
+  if (!APERCU && ETAPES.indexOf(e) > etapeMax) return;     // pas de saut en avant : chaque étape se valide avec « Continuer »
   if (e === 7) construireRecap();
   aller(e);
 }
@@ -1789,6 +1789,7 @@ function recopierNomSeul() {
   cartes[0].querySelector('.membre-nom').value = valeur('last_name');
 }
 function valider1() {
+  if (APERCU) { aller(2); return; }   // aperçu : on parcourt les onglets sans rien remplir
   recopierNomSeul();
   if (!etat.category) return erreur(1, 'Choisis ta cat\u00e9gorie.');
   if (etat.category === 'Artiste' && !etat.artist_type)
@@ -1874,6 +1875,7 @@ function majMotsCles() {
 $('title_pro').addEventListener('input', majMotsCles);
 
 function valider2() {
+  if (APERCU) { aller(3); return; }
   if (!valeur('snippet')) return erreur(2, 'Ta phrase courte donne envie de te d\u00e9couvrir, ne la saute pas.');
   if (valeur('snippet').length < 70)
     return erreur(2, 'Ta phrase courte fait moins de 70 caract\u00e8res : Google ne pourrait pas l\u2019utiliser. Ajoute quelques mots.');
@@ -2074,6 +2076,7 @@ function afficherVignettes() {
   });
 }
 function valider3() {
+  if (APERCU) { aller(4); return; }
   if (!etat.featured_image) {
     const enCours = $('recadreur-principal').style.display === 'block';
     return erreur(3, enCours
@@ -2098,6 +2101,7 @@ function normaliserLien(id) {
   $(id).addEventListener('blur', () => normaliserLien(id));
 });
 function valider4() {
+  if (APERCU) { aller('tech'); return; }
   let ok = true;
   ['instagram', 'facebook', 'website', 'other_link'].forEach(id => {
     normaliserLien(id);
@@ -2200,6 +2204,7 @@ function problemeDocuments(payant) {
   return '';
 }
 async function validerDocs() {
+  if (APERCU) { construireRecap(); aller(7); return; }
   const payant = await afficherDocuments();
   const probleme = problemeDocuments(payant);
   if (probleme) return erreur('docs', probleme);
@@ -2207,6 +2212,7 @@ async function validerDocs() {
   aller(7);
 }
 function valider5() {
+  if (APERCU) { aller('docs'); return; }
   if (['Artiste', 'Atelier'].includes(etat.category) && $('tech_sheet').files[0] && $('tech_sheet').files[0].size > 5 * 1024 * 1024)
     return erreur('tech', 'La fiche technique doit faire moins de 5 Mo.');
   if (etat.category === 'Artiste' && !volantsValeur()) return erreur('tech', 'Réponds à la question sur les musiciens volants : choisis des musiciens, ou « Aucun ».');
@@ -3273,6 +3279,7 @@ function rendreCases(zone, liste, prefixe) {
   });
 }
 function candSuite0() {
+  if (APERCU && cand.pole) { candRendre('cand-commun', CAND_COMMUN); aller('cand-1'); return; }   // aperçu : pas de vérification
   // « Fermé » ne s'affiche que si la page a vraiment lu que c'est fermé. Pendant le chargement ou en cas d'échec, on le dit autrement.
   if (cand.chargement) return erreur('cand-0', 'Les pôles sont encore en chargement. Patiente quelques secondes, puis clique à nouveau sur Continuer.');
   if (!cand.config || !cand.config.ok) return erreur('cand-0', 'Le formulaire n’a pas pu se charger. Clique sur Retour puis sur Candidater pour réessayer.');
@@ -3288,6 +3295,7 @@ function candSuite0() {
   aller('cand-1');
 }
 function candSuite1() {
+  if (APERCU) { candRendre('cand-specifique', candChamps()); candVignettes(); aller('cand-2'); return; }
   const m = candValider(CAND_COMMUN);
   if (m) return erreur('cand-1', m);
   if (!/^\S+@\S+\.\S+$/.test(cand.vals.email)) return erreur('cand-1', 'Écris une adresse email valide.');

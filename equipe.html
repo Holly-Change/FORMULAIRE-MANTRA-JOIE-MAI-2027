@@ -147,6 +147,16 @@ main { padding: 0 0 40px; min-width: 0; }
 .barre-liste { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
 .barre-liste .compte { margin: 0; }
 .barre-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mail-groupe-mode { margin: 0 0 6px; padding: 7px 12px; border-radius: 10px; font-weight: 700; font-size: .9rem; }
+.mail-groupe-mode.test { background: var(--p-or, #FBEFCF); color: var(--p-or-t, #6B4A08); }
+.mail-groupe-mode.reel { background: var(--p-vert, #D8F1E0); color: var(--p-vert-t, #17603A); }
+.etiquette-dest { display: block; font-weight: 700; margin: 12px 0 6px; }
+.dest-pastilles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dest-pastille { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 11px; border-radius: 999px; background: var(--p-turq); color: var(--p-turq-t); font-size: .88rem; font-weight: 600; }
+.dest-retirer { border: 0; background: transparent; color: inherit; cursor: pointer; width: 26px; height: 26px; border-radius: 50%; font-size: .78rem; }
+.dest-retirer:hover { background: rgba(255, 255, 255, .6); }
+.dest-plus { border: 1.5px dashed #b9b6d3; background: transparent; border-radius: 999px; padding: 3px 11px; font: inherit; font-size: .88rem; cursor: pointer; }
+.dest-total { opacity: .7; font-size: .88rem; margin-left: 4px; }
 .voile { position: fixed; inset: 0; background: rgba(28, 27, 58, .45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
 .voile[hidden] { display: none; }
 .fenetre { background: #fff; border-radius: 20px; padding: 22px; width: min(640px, 100%); max-height: 92vh; overflow: auto; box-shadow: 0 12px 40px rgba(28, 27, 58, .3); }
@@ -969,11 +979,33 @@ li .ico-btn img { width: 24px; height: 24px; }
         <div class="groupe-filtres"><span class="etiquette">Catégorie</span><div class="filtres" id="filtres-categorie" role="group" aria-label="Filtrer par catégorie"></div></div>
         <div class="groupe-filtres"><span class="etiquette">Sélection</span><div class="filtres" id="filtres-statut" role="group" aria-label="Filtrer par sélection"></div></div>
         <div class="groupe-filtres" id="groupe-origine" hidden><span class="etiquette">Origine</span><div class="filtres" id="filtres-origine" role="group" aria-label="Filtrer par origine"></div></div>
+        <div class="barre-liste"><span></span><span class="barre-actions">
+          <button type="button" class="btn-doux petit" id="btn-c-tout">Tout sélectionner</button>
+          <button type="button" class="btn petit" id="btn-c-mail" disabled>Écrire aux sélectionné·es</button>
+        </span></div>
         <p class="compte" id="compte"></p>
         <div class="liste" id="liste"></div>
       </div>
     </section>
 
+    <div class="voile" id="gm-panneau" hidden>
+      <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="gm-titre">
+        <h2 id="gm-titre">Écrire aux sélectionné·es</h2>
+        <p class="mail-groupe-mode" id="gm-mode"></p>
+        <span class="etiquette-dest">À</span>
+        <div class="dest-pastilles" id="gm-dest" aria-live="polite"></div>
+        <label for="gm-objet">Objet</label>
+        <input id="gm-objet" type="text" maxlength="200" autocomplete="off" style="width:100%">
+        <label for="gm-corps">Texte</label>
+        <textarea id="gm-corps" rows="10" maxlength="20000" style="width:100%"></textarea>
+        <p class="aide-statut">Chaque personne reçoit son propre email : les adresses ne sont pas visibles des autres. Le texte envoyé est gardé dans l'historique de chaque fiche (« Email groupé »). **gras** et les liens https:// fonctionnent. <b>{prenom}</b> devient le prénom de chaque personne, <b>{lien_dossier}</b> son lien personnel de dossier final (artistes et workshops).</p>
+        <div class="message" id="gm-resultat" role="status"></div>
+        <div class="actions-fenetre">
+          <button type="button" class="btn btn-envoi" id="btn-gm-envoyer">Envoyer</button>
+          <button type="button" class="btn-doux" id="btn-gm-fermer">Fermer</button>
+        </div>
+      </div>
+    </div>
     <section id="vue-participants" hidden>
       <div class="page">
         <div class="titre-page">
@@ -983,6 +1015,10 @@ li .ico-btn img { width: 24px; height: 24px; }
         <div class="outils"><input class="recherche" id="recherche-p" type="search" placeholder="Chercher un projet, un nom, un email" aria-label="Chercher un participant"></div>
         <div class="groupe-filtres"><span class="etiquette">Catégorie</span><div class="filtres" id="filtres-p-categorie" role="group" aria-label="Filtrer par catégorie"></div></div>
         <div class="groupe-filtres"><span class="etiquette">Dossier final</span><div class="filtres" id="filtres-p-final" role="group" aria-label="Filtrer par dossier final"></div></div>
+        <div class="barre-liste"><span></span><span class="barre-actions">
+          <button type="button" class="btn-doux petit" id="btn-p-tout">Tout sélectionner</button>
+          <button type="button" class="btn petit" id="btn-p-mail" disabled>Écrire aux sélectionné·es</button>
+        </span></div>
         <p class="compte" id="compte-p"></p>
         <div class="liste" id="liste-p"></div>
       </div>
@@ -1009,22 +1045,6 @@ li .ico-btn img { width: 24px; height: 24px; }
             <button type="button" class="btn petit" id="btn-b-mail" disabled>Écrire aux sélectionné·es</button>
             <button type="button" class="btn-doux petit" id="btn-b-csv">Exporter (CSV)</button>
           </span>
-        </div>
-        <div class="voile" id="panneau-mail-b" hidden>
-          <div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="mail-b-titre">
-            <h2 id="mail-b-titre">Écrire aux bénévoles sélectionné·es</h2>
-            <div class="destinataires" id="mail-b-dest" aria-label="Destinataires"></div>
-            <label for="mail-b-objet">Objet</label>
-            <input id="mail-b-objet" type="text" maxlength="200" autocomplete="off">
-            <label for="mail-b-corps">Texte</label>
-            <textarea id="mail-b-corps" rows="10" maxlength="20000"></textarea>
-            <p class="aide-statut">Chaque personne reçoit son propre email : les adresses ne sont pas visibles des autres. Le texte envoyé est gardé dans l'historique de chaque fiche. **gras** et les liens https:// fonctionnent.</p>
-            <div class="message" id="mail-b-resultat" role="status"></div>
-            <div class="actions-fenetre">
-              <button type="button" class="btn btn-envoi" id="btn-b-envoyer">Envoyer</button>
-              <button type="button" class="btn-doux" id="btn-b-annuler">Fermer</button>
-            </div>
-          </div>
         </div>
         <div class="liste" id="liste-b"></div>
       </div>
@@ -1067,7 +1087,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.91-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.93-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -1148,6 +1168,8 @@ let erreurListes = { participants: false, benevoles: false };
 let pCategorie = 'Toutes', pFinal = 'Tous';
 let bEquipe = 'Toutes', bStatut = 'Tous', bContratManquant = false;
 let bChoix = 'tous', bExp = '', bDate = '';   // quel choix de pôle, expérience, jour de disponibilité
+const cSel = new Set();                          // candidatures cochées pour un email groupé
+const pSel = new Set();                          // participants cochés pour un email groupé
 const bSel = new Set();                          // bénévoles cochés pour un email groupé
 let detailGenre = 'candidature', detailTab = '';
 let filtreCategorie = 'Toutes';
@@ -1591,7 +1613,7 @@ async function charger() {
     if (!r.ok) throw new Error(r.error || 'Erreur');
     if (r.compte) compte = r.compte;
     derniereMajVue = Date.now();
-    items = r.items || [];
+    items = r.items || []; if (r.mode) modeEnvoi = r.mode;
     config = r.config || {};
     versionServeur = r.version || '';
     $('ecran-connexion').hidden = true;
@@ -1626,7 +1648,7 @@ async function chargerParticipants(force) {
     const r = await appel({ op: 'list_participants', token: jeton });
     if (sessionExpiree(r)) return;
     if (!r.ok) throw new Error(r.error || 'Erreur');
-    participants = r.items || []; erreurListes.participants = false;
+    participants = r.items || []; if (r.mode) modeEnvoi = r.mode; erreurListes.participants = false;
   } catch (err) { participants = null; erreurListes.participants = true; }
   dessinerSousMenu();
   if (vue === 'participants') dessinerParticipants();
@@ -1638,7 +1660,7 @@ async function chargerBenevoles(force) {
     const r = await appel({ op: 'list_benevoles', token: jeton });
     if (sessionExpiree(r)) return;
     if (!r.ok) throw new Error(r.error || 'Erreur');
-    benevoles = r.items || []; erreurListes.benevoles = false;
+    benevoles = r.items || []; if (r.mode) modeEnvoi = r.mode; erreurListes.benevoles = false;
   } catch (err) { benevoles = null; erreurListes.benevoles = true; }
   dessinerSousMenu();
   if (vue === 'benevoles') dessinerBenevoles();
@@ -2924,7 +2946,7 @@ function dessinerFormulaires() {
 function foVolants(z) {
   const bloc = el('div', 'fo-volants'); bloc.style.cssText = 'margin-top:28px;padding:16px;border:2px solid #cfd8dc;border-radius:12px';
   bloc.appendChild(el('h2', '', 'Musiciens volants : réponses manquantes'));
-  const note = el('p', 'compte', 'Pour les artistes qui ont déjà un dossier final sans réponse. Réservé aux organisatrices principales.'); bloc.appendChild(note);
+  const note = el('p', 'compte', 'Pour les artistes qui ont déjà un dossier final sans réponse. Réservé aux organisatrices principales. Seule la copie se fait ici.'); bloc.appendChild(note);
   const zone = el('div', ''); bloc.appendChild(zone);
   const voir = el('button', 'btn', 'Voir ce qui manque'); voir.type = 'button'; bloc.insertBefore(voir, zone);
   const msg = (t, ko) => { zone.textContent = ''; zone.appendChild(el('p', ko ? 'message ko' : 'message ok', t)); };
@@ -2947,10 +2969,7 @@ function foVolants(z) {
     if (!r.questionner.length) zone.appendChild(el('p', 'compte', 'Personne à questionner.'));
     else {
       const ul = el('ul', ''); r.questionner.forEach((x) => ul.appendChild(el('li', '', x.nom))); zone.appendChild(ul);
-      zone.appendChild(el('p', 'compte', 'Pense à copier d’abord (étape 1). Chaque personne reçoit un email avec son lien personnel (en mode test, tout part vers ton adresse de test).'));
-      const b = el('button', 'btn', 'Envoyer la question à ces ' + r.questionner.length + ' artiste(s)'); b.type = 'button';
-      b.addEventListener('click', async () => { if (!confirm('Envoyer l’email à ' + r.questionner.length + ' artiste(s) ?')) return; b.disabled = true; const c = await appelReglages({ op: 'volants_inviter', ids: r.questionner.map((x) => x.id) }); if (c === null) return; msg(c.ok ? c.envoyes + ' email(s) envoyé(s).' + (c.erreurs && c.erreurs.length ? ' Problèmes : ' + c.erreurs.join(' ; ') : '') : (c.error || 'Impossible pour le moment.'), !c.ok || (c.erreurs && c.erreurs.length)); });
-      zone.appendChild(b);
+      zone.appendChild(el('p', 'compte', 'Pour leur poser la question : liste Participants, coche ces personnes, « Écrire aux sélectionné·es ». Mets {prenom} et {lien_dossier} dans le texte : chacune reçoit son prénom et son lien personnel.'));
     }
   });
   z.appendChild(bloc);
@@ -3560,6 +3579,7 @@ function dessinerCandidatures() {
     return normaliser([i.projet, i.prenom, i.nom, i.email, i.pole].join(' ')).indexOf(mot) >= 0;
   });
   derniereListe = visibles;
+  window.__visiblesC = visibles; majBoutonsGroupe('c');
   $('compte').textContent = visibles.length + ' candidature' + (visibles.length > 1 ? 's' : '') + ' sur ' + items.length;
   const liste = $('liste'); liste.innerHTML = '';
   if (!visibles.length) {
@@ -3570,7 +3590,7 @@ function dessinerCandidatures() {
   visibles.forEach((i) => {
     const ligne = document.createElement('article'); ligne.className = 'ligne';
     const c1 = document.createElement('div');
-    const projet = document.createElement('div'); projet.className = 'projet'; projet.textContent = i.projet;
+    const projet = document.createElement('div'); projet.className = 'projet'; projet.appendChild(caseGroupe('c', i)); projet.appendChild(document.createTextNode(i.projet));
     const qui = document.createElement('div'); qui.className = 'meta'; qui.textContent = i.prenom + ' ' + i.nom + ' - ' + i.email;
     c1.appendChild(projet); c1.appendChild(qui);
     const c2 = document.createElement('div');
@@ -3650,13 +3670,14 @@ function dessinerParticipants() {
     else if (pFinal !== 'Tous' && i.dossier_final !== pFinal) return false;
     return !mot || normaliser([i.nom, i.sous_titre, i.email, i.pole].join(' ')).indexOf(mot) >= 0;
   });
+  window.__visiblesP = visibles; majBoutonsGroupe('p');
   $('compte-p').textContent = visibles.length + ' participant' + (visibles.length > 1 ? 's' : '') + ' sur ' + participants.length;
   liste.innerHTML = '';
   if (!visibles.length) { const v = document.createElement('div'); v.className = 'vide'; v.textContent = participants.length ? 'Aucun participant ne correspond. Change les filtres ou la recherche.' : "Aucun dossier final reçu pour l'instant."; liste.appendChild(v); return; }
   visibles.forEach((i) => {
     const ligne = document.createElement('article'); ligne.className = 'ligne';
     const c1 = document.createElement('div');
-    const nom = document.createElement('div'); nom.className = 'projet'; nom.textContent = i.nom;
+    const nom = document.createElement('div'); nom.className = 'projet'; nom.appendChild(caseGroupe('p', i)); nom.appendChild(document.createTextNode(i.nom));
     const sous = document.createElement('div'); sous.className = 'meta'; sous.textContent = (i.sous_titre ? i.sous_titre + ' - ' : '') + i.email;
     c1.appendChild(nom); c1.appendChild(sous);
     const c2 = document.createElement('div');
@@ -3713,8 +3734,7 @@ function dessinerBenevoles() {
     const ligne = document.createElement('article'); ligne.className = 'ligne';
     const c1 = document.createElement('div');
     const nom = document.createElement('div'); nom.className = 'projet';
-    const coche = document.createElement('input'); coche.type = 'checkbox'; coche.checked = bSel.has(i.id); coche.setAttribute('aria-label', 'Sélectionner ' + i.nom); coche.style.marginRight = '8px';
-    coche.addEventListener('change', () => { if (coche.checked) bSel.add(i.id); else bSel.delete(i.id); majBoutonsGroupeB(); });
+    const coche = caseGroupe('b', i);
     nom.appendChild(coche); nom.appendChild(document.createTextNode(i.nom)); if (i.marque) nom.appendChild(marqueBenevole(i.marque));
     const sous = document.createElement('div'); sous.className = 'meta'; sous.textContent = i.email; c1.appendChild(nom); c1.appendChild(sous);
     const c2 = document.createElement('div');
@@ -3740,55 +3760,91 @@ $('filtre-b-date').addEventListener('change', () => { bDate = $('filtre-b-date')
 $('filtre-b-choix').addEventListener('change', () => { bChoix = $('filtre-b-choix').value; dessinerBenevoles(); });
 $('filtre-b-exp').addEventListener('change', () => { bExp = $('filtre-b-exp').value; dessinerBenevoles(); });
 $('btn-b-reset').addEventListener('click', () => { bChoix = 'tous'; bExp = ''; bDate = ''; bStatut = 'Tous'; bContratManquant = false; $('recherche-b').value = ''; dessinerBenevoles(); });
-function majBoutonsGroupeB() {
-  const n = (benevoles || []).filter((i) => bSel.has(i.id)).length;
-  $('btn-b-mail').disabled = !n; $('btn-b-mail').textContent = n ? 'Écrire aux ' + n + ' sélectionné·e' + (n > 1 ? 's' : '') : 'Écrire aux sélectionné·es';
-  const vis = window.__visiblesB || [];
-  $('btn-b-tout').textContent = vis.length && vis.every((i) => bSel.has(i.id)) ? 'Tout désélectionner' : 'Tout sélectionner';
+// ---------- v3.92 : email groupé, le même dans Candidatures, Participants et Bénévoles ----------
+// Chaque personne reçoit SON email, envoyé un par un avec l'envoi libre de la fiche (op send_libre).
+let modeEnvoi = 'TEST';
+const GROUPES = {
+  c: { sel: cSel, liste: () => items || [], vis: () => window.__visiblesC || [], redessiner: () => dessinerCandidatures(), nom: (i) => i.projet || ((i.prenom || '') + ' ' + (i.nom || '')).trim() },
+  p: { sel: pSel, liste: () => participants || [], vis: () => window.__visiblesP || [], redessiner: () => dessinerParticipants(), nom: (i) => i.nom },
+  b: { sel: bSel, liste: () => benevoles || [], vis: () => window.__visiblesB || [], redessiner: () => dessinerBenevoles(), nom: (i) => i.nom }
+};
+let groupeOuvert = 'b', confirmeGroupe = false, destOuverts = false;
+function prenomDe(i) { return String(i.prenom || String(i.nom || '').split(' ')[0] || i.email || '?'); }
+function destinatairesDe(k) { const g = GROUPES[k]; return g.liste().filter((i) => g.sel.has(i.id)); }
+function majBoutonsGroupe(k) {
+  const g = GROUPES[k], n = destinatairesDe(k).length, vis = g.vis();
+  $('btn-' + k + '-mail').disabled = !n;
+  $('btn-' + k + '-mail').textContent = n ? 'Écrire aux sélectionné·es (' + n + ')' : 'Écrire aux sélectionné·es';
+  $('btn-' + k + '-tout').textContent = vis.length && vis.every((i) => g.sel.has(i.id)) ? 'Tout désélectionner' : 'Tout sélectionner';
 }
-$('btn-b-tout').addEventListener('click', () => {
-  const vis = window.__visiblesB || [], tous = vis.length && vis.every((i) => bSel.has(i.id));
-  vis.forEach((i) => { if (tous) bSel.delete(i.id); else bSel.add(i.id); }); dessinerBenevoles();
+function majBoutonsGroupeB() { majBoutonsGroupe('b'); }
+function caseGroupe(k, i) {
+  const g = GROUPES[k], c = document.createElement('input'); c.type = 'checkbox'; c.checked = g.sel.has(i.id); c.setAttribute('aria-label', 'Sélectionner ' + g.nom(i)); c.style.marginRight = '8px';
+  c.addEventListener('change', () => { if (c.checked) g.sel.add(i.id); else g.sel.delete(i.id); majBoutonsGroupe(k); });
+  return c;
+}
+['c', 'p', 'b'].forEach((k) => {
+  $('btn-' + k + '-tout').addEventListener('click', () => {
+    const g = GROUPES[k], vis = g.vis(), tous = vis.length && vis.every((i) => g.sel.has(i.id));
+    vis.forEach((i) => { if (tous) g.sel.delete(i.id); else g.sel.add(i.id); }); g.redessiner();
+  });
+  $('btn-' + k + '-mail').addEventListener('click', () => ouvrirMailGroupe(k));
 });
 $('btn-b-csv').addEventListener('click', () => {
   const vis = window.__visiblesB || [], jour = new Date().toISOString().slice(0, 10);
   exporterCsv('benevoles-' + jour + '.csv', ['Date', 'Nom', 'Email', 'Téléphone', 'Premier choix', 'Deuxième choix', 'Pôle définitif', 'Sélection', 'Disponibilités', 'Déjà bénévole au Mantra Joie', 'Bénévole ailleurs', 'Langues', 'Hébergement'],
     vis.map((i) => [i.date, i.nom, i.email, i.telephone, i.choix1, i.choix2, i.pole_definitif, statutDe(i), i.dispo, i.deja_mantra ? 'Oui' : 'Non', i.autres_festivals ? 'Oui' : 'Non', i.langues, i.hebergement]));
 });
-$('btn-b-mail').addEventListener('click', () => {
-  const dest = (benevoles || []).filter((i) => bSel.has(i.id));
-  const zd = $('mail-b-dest'); zd.innerHTML = '';
-  dest.forEach((i) => zd.appendChild(el('span', 'dest', i.nom)));
-  $('mail-b-resultat').className = 'message'; $('mail-b-resultat').textContent = ''; $('btn-b-envoyer').textContent = 'Envoyer';
-  $('panneau-mail-b').hidden = false; $('mail-b-objet').focus();
-  $('mail-b-titre').textContent = 'Écrire à ' + dest.length + ' bénévole' + (dest.length > 1 ? 's' : '');
-});
-$('btn-b-annuler').addEventListener('click', () => { $('panneau-mail-b').hidden = true; });
-$('panneau-mail-b').addEventListener('click', (e) => { if (e.target === $('panneau-mail-b')) $('panneau-mail-b').hidden = true; });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('panneau-mail-b').hidden) $('panneau-mail-b').hidden = true; });
-let confirmeGroupeB = false;
-['mail-b-objet', 'mail-b-corps'].forEach((id) => $(id).addEventListener('input', () => { confirmeGroupeB = false; $('btn-b-envoyer').textContent = 'Envoyer'; }));
-$('btn-b-envoyer').addEventListener('click', async () => {
-  const dest = (benevoles || []).filter((i) => bSel.has(i.id)), objet = $('mail-b-objet').value.trim(), corps = $('mail-b-corps').value.trim(), res = $('mail-b-resultat');
+function dessinerDestMail() {
+  const dest = destinatairesDe(groupeOuvert), z = $('gm-dest'); z.innerHTML = '';
+  const MAX = 12, montres = destOuverts ? dest : dest.slice(0, MAX);
+  montres.forEach((i) => {
+    const p = el('span', 'dest-pastille'); p.title = GROUPES[groupeOuvert].nom(i) + (i.email ? ' · ' + i.email : '');
+    p.appendChild(el('span', '', prenomDe(i)));
+    const x = el('button', 'dest-retirer', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Retirer ' + GROUPES[groupeOuvert].nom(i) + ' de cet envoi');
+    x.addEventListener('click', () => {
+      GROUPES[groupeOuvert].sel.delete(i.id); confirmeGroupe = false; $('btn-gm-envoyer').textContent = 'Envoyer';
+      GROUPES[groupeOuvert].redessiner(); dessinerDestMail(); if (!GROUPES[groupeOuvert].sel.size) $('gm-panneau').hidden = true;
+    });
+    p.appendChild(x); z.appendChild(p);
+  });
+  if (dest.length > montres.length) { const plus = el('button', 'dest-plus', '+' + (dest.length - montres.length)); plus.type = 'button'; plus.setAttribute('aria-label', 'Voir les ' + dest.length + ' personnes'); plus.addEventListener('click', () => { destOuverts = true; dessinerDestMail(); }); z.appendChild(plus); }
+  z.appendChild(el('span', 'dest-total', dest.length + ' personne' + (dest.length > 1 ? 's' : '')));
+}
+function ouvrirMailGroupe(k) {
+  groupeOuvert = k; destOuverts = false; confirmeGroupe = false; dessinerDestMail();
+  const m = $('gm-mode'); m.className = 'mail-groupe-mode ' + (modeEnvoi === 'REEL' ? 'reel' : 'test');
+  m.textContent = modeEnvoi === 'REEL' ? 'Mode REEL : chaque personne reçoit vraiment cet email.' : "Mode TEST : les emails partent à l'adresse de test, pas aux personnes.";
+  $('gm-resultat').className = 'message'; $('gm-resultat').textContent = ''; $('btn-gm-envoyer').textContent = 'Envoyer';
+  $('gm-panneau').hidden = false; $('gm-objet').focus();
+}
+$('btn-gm-fermer').addEventListener('click', () => { $('gm-panneau').hidden = true; confirmeGroupe = false; });
+$('gm-panneau').addEventListener('click', (e) => { if (e.target === $('gm-panneau')) { $('gm-panneau').hidden = true; confirmeGroupe = false; } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('gm-panneau').hidden) { $('gm-panneau').hidden = true; confirmeGroupe = false; } });
+['gm-objet', 'gm-corps'].forEach((id) => $(id).addEventListener('input', () => { confirmeGroupe = false; $('btn-gm-envoyer').textContent = 'Envoyer'; }));
+$('btn-gm-envoyer').addEventListener('click', async () => {
+  const k = groupeOuvert, g = GROUPES[k], dest = destinatairesDe(k), objet = $('gm-objet').value.trim(), corps = $('gm-corps').value.trim(), res = $('gm-resultat');
   res.className = 'message';
   if (!dest.length) { res.className = 'message ko'; res.textContent = 'Aucune personne sélectionnée.'; return; }
   if (!objet || !corps) { res.className = 'message ko'; res.textContent = "Écris l'objet et le texte avant d'envoyer."; return; }
-  if (!confirmeGroupeB) { confirmeGroupeB = true; $('btn-b-envoyer').textContent = "Confirmer l'envoi à " + dest.length + ' personne' + (dest.length > 1 ? 's' : ''); return; }
-  confirmeGroupeB = false; $('btn-b-envoyer').disabled = true;
-  let ok = 0; const rates = [];
-  for (let k = 0; k < dest.length; k++) {
-    res.textContent = 'Envoi ' + (k + 1) + ' sur ' + dest.length + '...';
+  if (!confirmeGroupe) { confirmeGroupe = true; $('btn-gm-envoyer').textContent = 'Envoyer à ' + dest.length + ' personne' + (dest.length > 1 ? 's' : '') + ' ?'; return; }
+  confirmeGroupe = false; $('btn-gm-envoyer').disabled = true;
+  let ok = 0; const ignores = [], rates = [];
+  const aEnvoyer = dest.filter((i) => { if (!i.email) { ignores.push(g.nom(i) + ' (pas d’email)'); return false; } if (i.sans_suivi) { ignores.push(g.nom(i) + ' (pas de fiche de suivi)'); return false; } return true; });
+  for (let n = 0; n < aEnvoyer.length; n++) {
+    res.textContent = 'Envoi ' + (n + 1) + ' sur ' + aEnvoyer.length + '...';
     try {
-      const r = await appel({ op: 'send_libre', token: jeton, id: dest[k].id, objet: objet, corps: corps });
-      if (sessionExpiree(r)) { $('btn-b-envoyer').disabled = false; return; }
-      if (r.ok) { ok++; bSel.delete(dest[k].id); } else rates.push(dest[k].nom + ' (' + (r.error || 'échec') + ')');
-    } catch (err) { rates.push(dest[k].nom + ' (réseau)'); }
+      const r = await appel({ op: 'send_libre', token: jeton, id: aEnvoyer[n].id, objet: objet, corps: corps, groupe: dest.length });
+      if (sessionExpiree(r)) { $('btn-gm-envoyer').disabled = false; return; }
+      if (r.ok) { ok++; g.sel.delete(aEnvoyer[n].id); } else if (/pas encore de ligne de suivi|Adresse email absente/.test(r.error || '')) ignores.push(g.nom(aEnvoyer[n]) + ' (' + r.error + ')'); else rates.push(g.nom(aEnvoyer[n]) + ' (' + (r.error || 'échec') + ')');
+    } catch (err) { rates.push(g.nom(aEnvoyer[n]) + ' (réseau)'); }
   }
-  $('btn-b-envoyer').disabled = false; $('btn-b-envoyer').textContent = 'Envoyer';
+  $('btn-gm-envoyer').disabled = false; $('btn-gm-envoyer').textContent = 'Envoyer';
+  const bilan = ok + ' envoyé' + (ok > 1 ? 's' : '') + ', ' + ignores.length + ' ignoré' + (ignores.length > 1 ? 's' : '') + ', ' + rates.length + ' en erreur' + (modeEnvoi === 'REEL' ? '' : ' (mode TEST : tout est parti à l’adresse de test)') + '.';
   res.className = 'message ' + (rates.length ? 'ko' : 'ok');
-  res.textContent = ok + ' email' + (ok > 1 ? 's' : '') + ' envoyé' + (ok > 1 ? 's' : '') + '.' + (rates.length ? ' Non envoyé : ' + rates.join(' ; ') + '.' : ' Ils sont dans l\'historique de chaque fiche.');
-  if (!rates.length) { $('mail-b-objet').value = ''; $('mail-b-corps').value = ''; }
-  majBoutonsGroupeB();
+  res.textContent = bilan + (ignores.length ? ' Ignoré : ' + ignores.join(' ; ') + '.' : '') + (rates.length ? ' En erreur : ' + rates.join(' ; ') + '.' : '') + (ok ? " Les emails sont dans l'historique de chaque fiche." : '');
+  if (!rates.length && !ignores.length) { $('gm-objet').value = ''; $('gm-corps').value = ''; }
+  majBoutonsGroupe(k); g.redessiner(); dessinerDestMail();
 });
 
 /* ---------- Fiche (candidature, participant ou bénévole) ---------- */
