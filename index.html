@@ -1085,7 +1085,7 @@ html[lang=en] .note-en { display: block; }
    ne jamais les renommer sans changer le script Apps Script aussi.
    ================================================================ */
 const CONFIG = {
-  version:   'v3.87-2027',   // affiche en bas de page, doit correspondre au script
+  version:   'v3.89-2027',   // affiche en bas de page, doit correspondre au script
   festival:  'Festival Mantra Joie',
   scriptUrl: 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec',
   categories: ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'],
@@ -1560,7 +1560,7 @@ function ibanValide(s) {
 
 // v3.82 : ?par=equipe dans le lien = ouvert depuis le Portail par l'équipe (bouton « Remplir le dossier à sa place »)
 const PAR_EQUIPE = /[?&]par=equipe(&|$)/.test(location.search);
-// v3.87 : « Aperçu » (page Formulaires de l'équipe) : ?pole=artiste&apercu=1 (candidature) ou ?pole=artiste&apercu=dossier (dossier final). Rien n'est enregistré ni envoyé : tout envoi est refusé ici.
+// v3.89 : « Aperçu » (page Formulaires de l'équipe) : ?pole=artiste&apercu=1 (candidature) ou ?pole=artiste&apercu=dossier (dossier final). Rien n'est enregistré ni envoyé : tout envoi est refusé ici.
 const APERCU = (/[?&]apercu=(1|dossier)(?:&|#|$)/.exec(location.search) || [])[1] || '';
 if (APERCU) {
   const fetchVrai = window.fetch.bind(window);
