@@ -1067,7 +1067,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.90-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.91-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -2916,9 +2916,44 @@ function dessinerFormulaires() {
   zone.appendChild(bo);
   const corps = el('div', ''); corps.id = 'fo-corps'; zone.appendChild(corps);
   if (foOnglet === 'reglages') foReglages(corps, pole);
-  else if (foOnglet === 'f1' || foOnglet === 'f2') foFormulaire(corps, pole, foOnglet === 'f2');
+  else if (foOnglet === 'f1' || foOnglet === 'f2') { foFormulaire(corps, pole, foOnglet === 'f2'); if (foOnglet === 'f2' && pole.nom === 'Artiste') foVolants(corps); }
   else if (foOnglet === 'emails') foEmails(corps, pole);
   else foVerifier(corps, pole);
+}
+// v3.91 : musiciens volants. 1) copier les réponses déjà données en candidature (aperçu avant), 2) poser la question aux autres par email.
+function foVolants(z) {
+  const bloc = el('div', 'fo-volants'); bloc.style.cssText = 'margin-top:28px;padding:16px;border:2px solid #cfd8dc;border-radius:12px';
+  bloc.appendChild(el('h2', '', 'Musiciens volants : réponses manquantes'));
+  const note = el('p', 'compte', 'Pour les artistes qui ont déjà un dossier final sans réponse. Réservé aux organisatrices principales.'); bloc.appendChild(note);
+  const zone = el('div', ''); bloc.appendChild(zone);
+  const voir = el('button', 'btn', 'Voir ce qui manque'); voir.type = 'button'; bloc.insertBefore(voir, zone);
+  const msg = (t, ko) => { zone.textContent = ''; zone.appendChild(el('p', ko ? 'message ko' : 'message ok', t)); };
+  voir.addEventListener('click', async () => {
+    zone.textContent = ''; zone.appendChild(roue('Chargement...'));
+    const r = await appelReglages({ op: 'volants_apercu' });
+    if (r === null) return;
+    if (!r.ok) { msg(r.error || 'Impossible pour le moment.', true); return; }
+    zone.textContent = '';
+    zone.appendChild(el('p', '', r.deja + ' artiste(s) ont déjà répondu.'));
+    zone.appendChild(el('h3', '', '1. À copier depuis la candidature (' + r.copier.length + ')'));
+    if (!r.copier.length) zone.appendChild(el('p', 'compte', 'Rien à copier.'));
+    else {
+      const ul = el('ul', ''); r.copier.forEach((x) => ul.appendChild(el('li', '', x.nom + ' : ' + x.valeur))); zone.appendChild(ul);
+      const b = el('button', 'btn', 'Copier ces ' + r.copier.length + ' réponse(s) dans les dossiers'); b.type = 'button';
+      b.addEventListener('click', async () => { b.disabled = true; const c = await appelReglages({ op: 'volants_copier' }); if (c === null) return; msg(c.ok ? c.copies + ' réponse(s) copiée(s). Clique « Voir ce qui manque » pour rafraîchir.' : (c.error || 'Impossible pour le moment.'), !c.ok); });
+      zone.appendChild(b);
+    }
+    zone.appendChild(el('h3', '', '2. À questionner par email (' + r.questionner.length + ')'));
+    if (!r.questionner.length) zone.appendChild(el('p', 'compte', 'Personne à questionner.'));
+    else {
+      const ul = el('ul', ''); r.questionner.forEach((x) => ul.appendChild(el('li', '', x.nom))); zone.appendChild(ul);
+      zone.appendChild(el('p', 'compte', 'Pense à copier d’abord (étape 1). Chaque personne reçoit un email avec son lien personnel (en mode test, tout part vers ton adresse de test).'));
+      const b = el('button', 'btn', 'Envoyer la question à ces ' + r.questionner.length + ' artiste(s)'); b.type = 'button';
+      b.addEventListener('click', async () => { if (!confirm('Envoyer l’email à ' + r.questionner.length + ' artiste(s) ?')) return; b.disabled = true; const c = await appelReglages({ op: 'volants_inviter', ids: r.questionner.map((x) => x.id) }); if (c === null) return; msg(c.ok ? c.envoyes + ' email(s) envoyé(s).' + (c.erreurs && c.erreurs.length ? ' Problèmes : ' + c.erreurs.join(' ; ') : '') : (c.error || 'Impossible pour le moment.'), !c.ok || (c.erreurs && c.erreurs.length)); });
+      zone.appendChild(b);
+    }
+  });
+  z.appendChild(bloc);
 }
 function foReglages(z, p) {
   if (foEdition) {
