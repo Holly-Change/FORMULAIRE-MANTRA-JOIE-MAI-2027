@@ -766,7 +766,7 @@ const LIENS_FACULTATIFS = { lien_faq: 'Lien de la FAQ', lien_infos_pratiques: 'L
 // =====================================================================
 // Liste « à préparer » de l'email d'acceptation : celle de la référente (Réglages > Pôles) ou, à défaut, une liste de départ adaptée au pôle.
 function listeAPreparerDefaut_(pole, payant) {
-  // v3.89 : la liste suit exactement ce que le formulaire final demande à chaque pôle (index.html : afficherDocuments, lireTechnique, accueil).
+  // v3.90 : la liste suit exactement ce que le formulaire final demande à chaque pôle (index.html : afficherDocuments, lireTechnique, accueil).
   const l = ['• Ton contrat signé (PDF ou photo)'];
   if (payant) l.push("• Ta preuve de paiement HelloAsso (PDF ou capture d'écran)");
   if (pole !== 'Artiste') l.push("• Ton attestation d'assurance responsabilité civile (PDF ou photo), ou une phrase qui explique pourquoi tu n'en as pas");

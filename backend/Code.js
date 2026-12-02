@@ -108,7 +108,7 @@ function clesDeEdition_(props, prefixes) {
   });
 }
 
-const VERSION = 'v3.89-2027';
+const VERSION = 'v3.90-2027';
 
 const CATEGORIES = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 

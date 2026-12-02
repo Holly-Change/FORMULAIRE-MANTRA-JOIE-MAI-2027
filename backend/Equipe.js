@@ -481,7 +481,7 @@ function eqReglagesPour_(sess) {
 }
 
 // =====================================================================
-// v3.89 : page « Formulaires » (assistant par pôle) : un email tel que la personne le reçoit, et ce qu'il manque pour ce pôle.
+// v3.90 : page « Formulaires » (assistant par pôle) : un email tel que la personne le reçoit, et ce qu'il manque pour ce pôle.
 // Lecture seule : rien n'est envoyé, rien n'est enregistré.
 // =====================================================================
 // Envoie l'email d'exemple (avec le prénom Léa) à l'adresse donnée, pour le voir dans une vraie boîte. Rien n'est enregistré.
@@ -1170,6 +1170,17 @@ function eqGroupes_(tab, o) {
 }
 
 function eqJsonSur_(t) { try { const x = JSON.parse(String(t || '{}')); return x && typeof x === 'object' ? x : {}; } catch (err) { return {}; } }
+// Fiche technique PDF envoyée par la personne : le lien est dans l'onglet s'il existe (Workshops), sinon on la cherche dans son dossier Drive (Artistes : pas de colonne dédiée).
+function eqFicheTechnique_(o) {
+  const dejaLa = String(o.technical_sheet || '').trim();
+  if (dejaLa) return dejaLa;
+  try {
+    if (!o.drive_folder) return '';
+    const it = folderFromUrl_(String(o.drive_folder)).getFilesByName('fiche-technique.pdf');
+    return it.hasNext() ? it.next().getUrl() : '';
+  } catch (err) { return ''; }
+}
+
 function eqDetailParticipant_(id, tab) {
   if (!eqIdValide_(id) || eqOngletsParticipants_().indexOf(tab) < 0) return { ok: false, error: 'Participant inconnu.' };
   const o = eqLireOnglet_(tab).filter(function (x) { return String(x.submission_id) === id; })[0];
@@ -1181,7 +1192,7 @@ function eqDetailParticipant_(id, tab) {
     genre: 'participant', id: id, tab: tab, pole: pole, projet: String(o.name || ''),
     sous_titre: String(o.subtitle || o.title_pro || o.artist_type || ''),
     prenom: String(o.first_name || ''), nom: String(o.last_name || ''), email: String(o.email || ''), telephone: telFr_(o.phone),
-    date: eqDate_(o.timestamp), dossier: String(o.drive_folder || ''), fiche: String(o.document_url || ''), fiche_pdf: lienPdfFiche_(o.document_url, o.drive_folder),
+    date: eqDate_(o.timestamp), dossier: String(o.drive_folder || ''), fiche: String(o.document_url || ''), fiche_pdf: lienPdfFiche_(o.document_url, o.drive_folder), fiche_technique: eqFicheTechnique_(o),
     contrat: String(o.contract_file || ''), preuve: String(o.payment_proof || ''), assurance: String(o.insurance_file || ''), assurance_requise: pole !== 'Artiste', hygiene: String(o.hygiene_file || ''), hygiene_note: String(o.hygiene_note || ''), assurance_note: String(o.insurance_note || ''), hygiene_requise: pole === 'Stand / Miam Miam', accueil: String(o.accueil || ''), accueil_requis: pole === 'Artiste' || pole === 'Atelier', iban_possible: IBAN_POLES.indexOf(pole) >= 0, iban_renseigne: IBAN_POLES.indexOf(pole) >= 0 && !!lireIban_(id), payant: String(lirePole_(pole).payant || '').trim().toUpperCase() === 'OUI',
     accueil: String(o.accueil || ''), accueil_data: eqJsonSur_(o.accueil_data), accueil_possible: tab === 'Artistes' || tab === 'Ateliers',
     groupes: eqGroupes_(tab, o), suivi_id: suiviId, statuts: eqStatuts_(s),
