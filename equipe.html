@@ -1067,7 +1067,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.89-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.90-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -4305,6 +4305,7 @@ function dessinerDetail(d, listes, mode) {
   // Trois gros boutons avec icône
   const grands = el('div', 'actions-grandes');
   grands.appendChild(grosBouton('teal', 'doc', 'Fiche Google Docs', d.fiche || '', null));
+  if (d.fiche_technique) grands.appendChild(grosBouton('teal', 'doc', 'Fiche technique (PDF envoyé)', d.fiche_technique, null));   // v3.90 : le PDF envoyé par la personne
   if (d.fiche_pdf) grands.appendChild(grosBouton('teal', 'doc', 'Fiche PDF', d.fiche_pdf, null));   // copie PDF de la fiche : s'ouvre bien sur téléphone
   else if (d.fiche && d.dossier) {   // fiche d'avant la copie PDF : le PDF se crée au premier appui
     const bpdf = grosBouton('teal', 'doc', 'Fiche PDF', null, async () => {
