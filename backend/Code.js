@@ -30,13 +30,13 @@
 
 // =====================================================================
 
-const FESTIVAL = 'Festival Mantra Joie 2027';
+const FESTIVAL = 'Mon Festival 2027';
 
-const ACCESS_CODE = 'MANTRA2027';
+const ACCESS_CODE = 'CODE-A-CHANGER';
 
-const ROOT_FOLDER_ID = '13yah5xutm8t4j99_OpoOUjt-hGXIte3P';
+const ROOT_FOLDER_ID = 'ID-DU-DOSSIER-DRIVE';
 
-const SHEET_ID = '1Q7gNfLExaBq6bvIa1k6iUckYLhsVmqMEVAKPZ4KXHc4';   // l'édition 1 (Mantra Joie) : ces deux constantes ne changent pas, les autres éditions sont dans la liste des éditions
+const SHEET_ID = 'ID-DU-SHEET';
 
 // ---- Éditions : chaque édition a son Sheet et son dossier Drive. Le script, les comptes, le mot de passe administrateur et les options sont ceux du CLIENT.
 // La liste est gardée dans les propriétés du script (pas dans un onglet que le client peut modifier). L'édition 1 vient toujours des deux constantes ci-dessus.
