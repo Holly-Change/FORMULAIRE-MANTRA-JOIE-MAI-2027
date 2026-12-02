@@ -425,7 +425,7 @@ function eqPermission_(sess, op, data) {
   const interdit = function (msg) { return { ok: false, interdit: true, error: msg || "Ton compte n'a pas accès à cette partie." }; };
   if (op === 'fiche_pdf') return eqPeutPole_(sess, eqPoleDuDossier_(clean_(data.dossier))) ? null : interdit("Cette fiche n'est pas dans ton pôle.");   // v3.78 : la fiche PDF suit la règle du pôle comme le reste
   if (['list', 'list_participants', 'list_benevoles', 'stats', 'reglages_lire', 'mon_code_changer', 'admin_login', 'editions_lire', 'quota_lire'].indexOf(op) >= 0) return null;
-  if (['stats_detail', 'reglages_ecrire', 'donnees_ecrire', 'valeurs_validees_apercu', 'valeurs_validees_appliquer', 'volants_apercu', 'volants_copier', 'volants_inviter'].indexOf(op) >= 0) return interdit('Cette partie est réservée aux organisatrices principales.');
+  if (['stats_detail', 'reglages_ecrire', 'donnees_ecrire', 'valeurs_validees_apercu', 'valeurs_validees_appliquer', 'volants_apercu', 'volants_copier'].indexOf(op) >= 0) return interdit('Cette partie est réservée aux organisatrices principales.');
   if (op === 'pole_ecrire') return eqPeutPole_(sess, clean_(data.nom)) && CATEGORIES.indexOf(clean_(data.nom)) >= 0 ? null : interdit('Tu ne peux modifier que les réglages de ton pôle.');
   if (op === 'email_exemple' || op === 'email_test_moi' || op === 'formulaires_verifier') return CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux voir que les formulaires de ton pôle.');
   if (op === 'texte_ecrire') return data.pole && CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux modifier que les textes de ton pôle.');
@@ -584,7 +584,7 @@ function equipe_(data) {
   if (op === 'invitations_lister') return invitationsLister_(clean_(data.source));
   if (op === 'invitations_envoyer') return eqVerrouille_(function () { return invitationsEnvoyer_(clean_(data.source), data.ids); });
   if (op === 'quota_lire') return { ok: true, quota: quotaEmails_() };
-  if (op === 'list') return eqFiltrerListe_(sess, eqListe_());
+  if (op === 'list') return eqAvecMode_(eqFiltrerListe_(sess, eqListe_()));
   if (op === 'detail') return eqDetail_(clean_(data.id));
   if (op === 'fichier_ouvrir') return eqFichierOuvrir_(data);
   if (op === 'fiche_pdf') return eqFichePdf_(data.fiche, data.dossier);
@@ -595,9 +595,9 @@ function equipe_(data) {
   if (op === 'personne_ajouter') return eqVerrouille_(function () { return eqPersonneAjouter_(data); });
   if (op === 'contrat_envoyer') return eqVerrouille_(function () { return eqContratEnvoyer_(clean_(data.id)); });
   if (op === 'status') return eqVerrouille_(function () { return eqStatut_(clean_(data.id), clean_(data.piste), clean_(data.valeur)); });
-  if (op === 'list_participants') return eqFiltrerListe_(sess, eqListeParticipants_());
+  if (op === 'list_participants') return eqAvecMode_(eqFiltrerListe_(sess, eqListeParticipants_()));
   if (op === 'detail_participant') return eqDetailParticipant_(clean_(data.id), clean_(data.tab));
-  if (op === 'list_benevoles') return eqFiltrerBenevoles_(sess, eqListeBenevoles_());
+  if (op === 'list_benevoles') return eqAvecMode_(eqFiltrerBenevoles_(sess, eqListeBenevoles_()));
   if (op === 'detail_benevole') return eqDetailBenevole_(clean_(data.id));
   if (op === 'benevole_contrat_relancer') return eqVerrouille_(function () { return benevoleContratRelancer_(clean_(data.id)); });
   if (op === 'intervention_decider') return eqVerrouille_(function () { return eqInterventionDecider_(clean_(data.id), data.num, clean_(data.valeur)); });
@@ -608,7 +608,7 @@ function equipe_(data) {
   if (op === 'photo') return eqPhoto_(clean_(data.id), clean_(data.fid), false, clean_(data.type), clean_(data.tab));
   if (op === 'photo_hd') return eqPhoto_(clean_(data.id), clean_(data.fid), true, clean_(data.type), clean_(data.tab));
   if (op === 'send_email') return eqVerrouilleSouple_(function (verrou) { return eqEnvoyer_(clean_(data.id), data.edit, clean_(data.envoi_id), verrou); });
- if (op === 'send_libre') return eqVerrouille_(function () { return eqEnvoyerLibre_(clean_(data.id), data.objet, data.corps); });
+ if (op === 'send_libre') return eqVerrouille_(function () { return eqEnvoyerLibre_(clean_(data.id), data.objet, data.corps, Number(data.groupe) || 0); });
   if (op === 'reglages_lire') return eqReglagesPour_(sess);
   if (op === 'reglages_ecrire') return eqVerrouille_(function () { const r = eqAvecRelance_(eqReglagesEcrire_(data.valeurs)); if (r && r.ok) r.ouvertures_raisons = eqRaisonsGlobales_(); return r; });
   if (op === 'pole_ecrire') return eqVerrouille_(function () { const r = eqAvecRelance_(eqEcrirePole_(clean_(data.nom), data.champs)); if (r && r.ok) r.pole_raison = eqRaisonPoleNom_(clean_(data.nom)); return r; });
@@ -616,7 +616,6 @@ function equipe_(data) {
   if (op === 'valeurs_validees_apercu') return eqValeursValideesApercu_();
   if (op === 'volants_apercu') return eqVolantsApercu_();
   if (op === 'volants_copier') return eqVerrouille_(function () { return eqVolantsCopier_(); });
-  if (op === 'volants_inviter') return eqVerrouille_(function () { return eqVolantsInviter_(data.ids); });
   if (op === 'valeurs_validees_appliquer') return eqVerrouille_(function () { return eqAvecRelance_(eqValeursValideesAppliquer_()); });
   if (op === 'email_exemple') return eqEmailExemple_(clean_(data.pole), clean_(data.cle));
   if (op === 'email_test_moi') return eqEmailTestMoi_(clean_(data.pole), clean_(data.cle), clean_(data.vers));
@@ -792,21 +791,6 @@ function eqVolantsCopier_() {
     f.appendRow([date, x.id, 'Artiste', x.nom, 'Musiciens volants', '', x.valeur, 'Équipe (copie de la candidature)']);
   });
   return { ok: true, copies: l.copier.length };
-}
-function eqVolantsInviter_(ids) {
-  const l = eqVolantsListes_();
-  const voulus = Array.isArray(ids) ? ids.map(String) : null;
-  let envoyes = 0; const erreurs = [];
-  l.questionner.forEach(function (x) {
-    if (voulus && voulus.indexOf(x.id) < 0) return;
-    const ligne = trouverSuivi_(x.id);
-    if (!ligne) { erreurs.push(x.nom + ' : introuvable dans Suivi'); return; }
-    const prepare = preparerEmail_('volants_question', ligne, false);
-    if (!prepare.ligneJournal || prepare.statut !== 'À envoyer') { erreurs.push(x.nom + ' : ' + (prepare.erreur || prepare.alerte || 'email impossible à préparer')); return; }
-    envoyerLigneJournal_(prepare.ligneJournal);
-    envoyes++;
-  });
-  return { ok: true, envoyes: envoyes, erreurs: erreurs };
 }
 function eqVerrouille_(travail) {
   const verrou = LockService.getScriptLock();
@@ -1119,8 +1103,11 @@ function eqEnvoyer_(id, edit, envoiId, verrou) {
 }
 
 
+// v3.92 : le mode d'envoi (TEST ou REEL) accompagne les listes, pour l'afficher dans le panneau d'email groupé.
+function eqAvecMode_(r) { if (r && typeof r === 'object' && !Array.isArray(r)) r.mode = eqConfig_().mode; return r; }
+
 // Email libre : l'objet et le texte sont écrits à la main, la personne est celle de la fiche (jamais une adresse tapée).
-function eqEnvoyerLibre_(id, objet, corps) {
+function eqEnvoyerLibre_(id, objet, corps, groupe) {
  if (!eqIdValide_(id)) return { ok: false, error: 'Référence inconnue.' };
  const ligne = trouverSuivi_(id);
  if (!ligne) return { ok: false, error: "Cette personne n'a pas encore de ligne de suivi. Crée le suivi d'abord." };
@@ -1129,7 +1116,13 @@ function eqEnvoyerLibre_(id, objet, corps) {
  if (!sujet || !texte) return { ok: false, error: "L'objet et le texte de l'email ne peuvent pas être vides." };
  if (sujet.length > 200) return { ok: false, error: "L'objet est trop long (200 caractères au maximum)." };
  if (texte.length > 20000) return { ok: false, error: 'Le texte est trop long (20 000 caractères au maximum).' };
- const r = envoyerLibre_(ligne, sujet, texte);
+ // {prenom} et {lien_dossier} (le lien personnel du dossier final, artistes et workshops) sont remplacés pour chaque personne.
+ const reg = lireReglages_();
+ const perso = function (t) {
+  return String(t).replace(/\{prenom\}/g, String(ligne['Prénom'] || '').trim())
+   .replace(/\{lien_dossier\}/g, (['Artiste', 'Atelier'].indexOf(String(ligne['Pôle'])) >= 0 && ligne['id']) ? lienFinalPour_(ligne['id'], reg.lien_formulaire_final) : '');
+ };
+ const r = envoyerLibre_(ligne, perso(sujet), perso(texte), null, groupe > 1 ? Math.min(groupe, 500) : 0);
  return { ok: r.statut === 'Envoyé', statut: r.statut, detail: r.detail, error: r.statut === 'Envoyé' ? '' : (r.detail || 'Envoi impossible.'), emails: eqHistorique_(id) };
 }
 
@@ -2666,7 +2659,7 @@ function eqLicenceEcrire_(d) {
 }
 // ---------- Éditions : une édition = son Sheet, son dossier Drive, ses réglages et ses inscriptions. Une édition archivée se lit, elle ne s'écrit plus. ----------
 const EQ_STATUTS_EDITION = ['brouillon', 'ouverte', 'fermee', 'archivee'];
-const EQ_OPS_ECRITURE = ['creneau_ecrire', 'creneau_supprimer', 'lieu_ecrire', 'lieu_supprimer', 'info_ecrire', 'info_supprimer', 'contact_ecrire', 'contact_supprimer', 'programme_publier', 'invitations_envoyer', 'status', 'send_email', 'send_libre', 'email_reessayer', 'personne_ajouter', 'creer_suivi', 'pole_ecrire', 'reglages_ecrire', 'texte_ecrire', 'donnees_ecrire', 'contrat_envoyer', 'contrat_personne_retirer', 'contrat_personne_televerser', 'profil_supprimer', 'benevole_pole_definitif', 'intervention_decider', 'benevole_contrat_relancer', 'valeurs_validees_appliquer', 'volants_copier', 'volants_inviter', 'nouvelle_edition', 'sauvegarde_restaurer'];
+const EQ_OPS_ECRITURE = ['creneau_ecrire', 'creneau_supprimer', 'lieu_ecrire', 'lieu_supprimer', 'info_ecrire', 'info_supprimer', 'contact_ecrire', 'contact_supprimer', 'programme_publier', 'invitations_envoyer', 'status', 'send_email', 'send_libre', 'email_reessayer', 'personne_ajouter', 'creer_suivi', 'pole_ecrire', 'reglages_ecrire', 'texte_ecrire', 'donnees_ecrire', 'contrat_envoyer', 'contrat_personne_retirer', 'contrat_personne_televerser', 'profil_supprimer', 'benevole_pole_definitif', 'intervention_decider', 'benevole_contrat_relancer', 'valeurs_validees_appliquer', 'volants_copier', 'nouvelle_edition', 'sauvegarde_restaurer'];
 function eqEditionsLire_() {
   return { ok: true, courante: edition_().id, defaut: editionParDefaut_().id, editions: editionsLire_().map(function (x) { return { id: x.id, nom: x.nom, statut: x.statut, creee: x.creee || '' }; }) };
 }

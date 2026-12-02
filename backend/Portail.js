@@ -158,8 +158,6 @@ const TEXTES_DEFAUT = [
     "Bonjour {prenom},\n\nMerci d'avoir proposé ton aide pour le festival.\n\n**Nous ne pouvons pas te proposer de place dans l'équipe pour cette édition.**\n\nMerci pour ton élan et ta générosité 💛\n\nL'équipe du {edition} 🌈"],
   ['invitation_nouvelle_edition', '{edition} • Tu es invité·e à candidater à nouveau 💛',
     "Bonjour {prenom},\n\n**Tu es invité·e à candidater à nouveau !** 💛\nMerci d'avoir fait partie d'une édition précédente. Nous préparons {edition} et nous serions heureux de te retrouver.\n\n**Comment faire ?**\n1. Ouvre ta candidature : [Ouvrir ma candidature]({lien_invitation})\n2. Tes informations sont déjà remplies : vérifie-les.\n3. Complète le reste, puis envoie.\n\nTu reçois ce message parce que tu as accepté d'être recontacté·e pour les prochaines éditions. Pour ne plus en recevoir, réponds simplement à cet email avec le mot STOP.\n\nL'équipe du {edition} 🌈"],
-  ['volants_question', '{edition} • Il manque une réponse dans ton dossier',
-    "Bonjour {prenom},\n\nIl manque une réponse dans ton dossier. Cela prend 1 minute.\n\n**La question :**\nVeux-tu être accompagné·e par des musiciens volants pendant ta prestation ?\n\nLe festival a la chance d'avoir des musiciens qui peuvent jouer avec les artistes.\n\n**Merci de choisir** les musiciens avec qui tu aimerais jouer. Si tu préfères n'en avoir aucun, tu peux choisir « Aucun ».\n\nTa demande n'est pas encore validée. Chaque musicien décidera ensuite s'il accepte de jouer avec toi.\n\n[Répondre à la question]({lien_modif_invite})\n\nMerci beaucoup,\nL'équipe du {edition} 🌈"],
   ['benevole_contrat_relance', '{edition} • Il manque ton contrat signé ✍️',
     "Bonjour {prenom},\n\nMerci encore de rejoindre l'équipe des bénévoles 💛\nIl nous manque ton contrat de bénévolat signé.\n\n[Envoyer mon contrat signé]({lien_contrat_benevole})\n\nC'est simple : une photo ou un PDF suffit.\n\nL'équipe du {edition} 🌈"],
 ];
@@ -1340,7 +1338,7 @@ function construireEmail_(cle, ligne) {
     edition: reglages.edition || FESTIVAL, lien_final: lienPerso || reglages.lien_formulaire_final, code_acces: codeAcces,
     date_limite: reglages.date_limite_dossier, date_reponses: reglages.date_reponses,
     interventions_retenues: interventionsRetenues_(ligne),
-    lien_modif_invite: ((cle === 'final_recu' || cle === 'volants_question') && !estBenevole && ligne['id'] && ['Artiste', 'Atelier'].indexOf(String(ligne['Pôle'])) >= 0) ? lienFinalPour_(ligne['id'], reglages.lien_formulaire_final) : '',
+    lien_modif_invite: (cle === 'final_recu' && !estBenevole && ligne['id'] && ['Artiste', 'Atelier'].indexOf(String(ligne['Pôle'])) >= 0) ? lienFinalPour_(ligne['id'], reglages.lien_formulaire_final) : '',
     lien_contrat_benevole: estBenevole ? lienContratBenevole_(ligne['id'], reglages.lien_formulaire_final) : '',
     lien_faq: reglages.lien_faq, lien_infos_pratiques: reglages.lien_infos_pratiques, lien_whatsapp: estBenevole ? reglages.lien_whatsapp_benevoles : (pole.whatsapp || reglages.lien_whatsapp),
     a_preparer: estBenevole ? '' : texteAPreparer_(ligne['Pôle'], pole, payant),
@@ -1612,7 +1610,7 @@ function envoyerMail_(o) {
 }
 // À lancer UNE fois dans l'éditeur Apps Script (menu Exécuter) pour donner à Google l'autorisation d'envoyer depuis une autre adresse.
 function autoriserEnvoiGmail() { return aliasesGmail_(); }
-function envoyerLibre_(ligne, objet, corps, pieceJointe) {
+function envoyerLibre_(ligne, objet, corps, pieceJointe, groupe) {
   const reglages = lireReglages_();
   const reel = String(reglages.mode_envoi || 'TEST').trim().toUpperCase() === 'REEL';
   const adresse = String(ligne['Email'] || '').trim();
@@ -1629,7 +1627,8 @@ function envoyerLibre_(ligne, objet, corps, pieceJointe) {
     };
     if (pole && pole.email_referent) options.replyTo = pole.email_referent;
     if (pieceJointe) options.attachments = [pieceJointe];
-    try { envoyerMail_(options); detail = reel ? 'Email libre' : 'Mode TEST - Email libre'; }
+    const nature = groupe > 1 ? 'Email groupé (' + groupe + ' personnes)' : 'Email libre';
+    try { envoyerMail_(options); detail = reel ? nature : 'Mode TEST - ' + nature; }
     catch (err) { statut = 'Erreur'; detail = String(err && err.message ? err.message : err); }
   }
   journal_(ligne, 'libre', statut, detail, objet, corps);
