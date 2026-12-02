@@ -30,13 +30,13 @@
 
 // =====================================================================
 
-const FESTIVAL = 'Mon Festival 2027';
+const FESTIVAL = 'Festival Mantra Joie 2027';
 
-const ACCESS_CODE = 'CODE-A-CHANGER';
+const ACCESS_CODE = 'MANTRA2027';
 
-const ROOT_FOLDER_ID = 'ID-DU-DOSSIER-DRIVE';
+const ROOT_FOLDER_ID = '13yah5xutm8t4j99_OpoOUjt-hGXIte3P';
 
-const SHEET_ID = 'ID-DU-SHEET';
+const SHEET_ID = '1Q7gNfLExaBq6bvIa1k6iUckYLhsVmqMEVAKPZ4KXHc4';   // l'édition 1 (Mantra Joie) : ces deux constantes ne changent pas, les autres éditions sont dans la liste des éditions
 
 // ---- Éditions : chaque édition a son Sheet et son dossier Drive. Le script, les comptes, le mot de passe administrateur et les options sont ceux du CLIENT.
 // La liste est gardée dans les propriétés du script (pas dans un onglet que le client peut modifier). L'édition 1 vient toujours des deux constantes ci-dessus.
@@ -108,7 +108,7 @@ function clesDeEdition_(props, prefixes) {
   });
 }
 
-const VERSION = 'v3.87-2027';
+const VERSION = 'v3.89-2027';
 
 const CATEGORIES = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 

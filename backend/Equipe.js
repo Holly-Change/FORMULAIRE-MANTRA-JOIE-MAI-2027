@@ -481,7 +481,7 @@ function eqReglagesPour_(sess) {
 }
 
 // =====================================================================
-// v3.87 : page « Formulaires » (assistant par pôle) : un email tel que la personne le reçoit, et ce qu'il manque pour ce pôle.
+// v3.89 : page « Formulaires » (assistant par pôle) : un email tel que la personne le reçoit, et ce qu'il manque pour ce pôle.
 // Lecture seule : rien n'est envoyé, rien n'est enregistré.
 // =====================================================================
 // Envoie l'email d'exemple (avec le prénom Léa) à l'adresse donnée, pour le voir dans une vraie boîte. Rien n'est enregistré.
@@ -1142,7 +1142,7 @@ const EQ_GROUPES = {
 const EQ_ORDRE_GROUPES = ['Présentation', 'Membres', 'Deuxième personne', 'Infos techniques', 'Liens', 'Pour le site (SEO)'];
 // Déjà montrés ailleurs (titre, contact, boutons) ou purement techniques : pas répétés dans les cartes.
 const EQ_EXCLUS = ['accueil_data', 'category', 'name', 'phone', 'email', 'first_name', 'last_name', 'drive_folder', 'document_url', 'submission_id', 'timestamp', 'consent',
-  'featured_image', 'gallery_folder', 'gallery_formats', 'technical_sheet', 'contract_file', 'payment_proof', 'insurance_file', 'volunteer_portrait', 'volunteer_team_1', 'volunteer_team_2', 'volunteer_motivation'];
+  'featured_image', 'gallery_folder', 'gallery_formats', 'contract_file', 'payment_proof', 'insurance_file', 'volunteer_portrait', 'volunteer_team_1', 'volunteer_team_2', 'volunteer_motivation'];
 
 // Toutes les informations du dossier final, regroupées en cartes (rien d'oublié : on suit les colonnes de l'onglet).
 function eqGroupes_(tab, o) {
