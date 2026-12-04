@@ -283,6 +283,7 @@ footer strong { color: var(--navy); }
     <a class="tuile" href="#r-retrouver"><img src="assets/DOC.png" alt="" loading="lazy" onerror="this.remove()">Retrouver quelqu’un ou exporter la liste</a>
     <a class="tuile" href="#r-document"><img src="assets/FILE.png" alt="" loading="lazy" onerror="this.remove()">Ouvrir un document</a>
     <a class="tuile" href="#r-email-perso"><img src="assets/EMAIL-NOTIFICATION.png" alt="" loading="lazy" onerror="this.remove()">Personnaliser un email</a>
+    <a class="tuile" href="#r-email-groupe"><img src="assets/EMAIL-NOTIFICATION.png" alt="" loading="lazy" onerror="this.remove()">Écrire à plusieurs personnes</a>
     <a class="tuile" href="#r-documents-liste"><img src="assets/COPY.png" alt="" loading="lazy" onerror="this.remove()">Changer la liste des documents demandés</a>
     <a class="tuile" href="#r-ouvrir"><img src="assets/CALENDAR.png" alt="" loading="lazy" onerror="this.remove()">Ouvrir ou fermer les inscriptions</a>
     <a class="tuile" href="#r-pole"><img src="assets/ALERT.png" alt="" loading="lazy" onerror="this.remove()">Compléter ce qui est en rouge</a>
@@ -611,6 +612,23 @@ footer strong { color: var(--navy); }
     <div class="sipas"><strong>À savoir</strong>
       <p>Pour changer un email pour <em>une seule personne</em>, utilise <b class="ui">Modifier le texte</b> sur sa fiche (voir <a href="#r-acceptation">Envoyer l’email d’acceptation</a>) : le modèle ne bouge pas.</p>
       <p>Pour cacher une longue adresse derrière un mot, écris <code>[Ouvrir mon dossier](adresse)</code> : la personne voit un bouton.</p>
+    </div>
+  </article>
+
+  <article class="recette" id="r-email-groupe" data-bloc>
+    <header><img src="assets/EMAIL-NOTIFICATION.png" alt="" loading="lazy" onerror="this.remove()"><div><h3>Écrire à plusieurs personnes</h3></div></header>
+    <p class="accroche" style="margin:4px 0 6px;color:var(--doux)">Coche des personnes dans Candidatures, Participants ou Bénévoles, puis écris-leur le même email. Chacune reçoit son propre message.</p>
+    <p class="qui"><span class="puce violet">Organisatrice principale</span><span class="puce violet">Référente, dans ses pôles</span></p>
+    <ol class="etapes">
+      <li>Dans le menu, ouvre la liste : <b class="ui">Candidatures</b>, <b class="ui">Participants</b> ou <b class="ui">Bénévoles</b>.</li>
+      <li>Coche les personnes, ou presse <b class="ui">Tout sélectionner</b> pour cocher toutes celles qui sont affichées.</li>
+      <li>Presse <b class="ui">Écrire aux sélectionné·es</b>. Une fenêtre s’ouvre avec les prénoms. Presse la croix d’un prénom pour le retirer.</li>
+      <li>Écris l’objet et le texte. Tu peux utiliser <code>{prenom}</code> et, pour les artistes et les ateliers, <code>{lien_dossier}</code> : chaque personne reçoit son prénom et son lien personnel.</li>
+      <li>Presse <b class="ui">Envoyer</b>. Le bouton te redemande « Envoyer à N personnes ? » : presse-le une seconde fois pour envoyer vraiment.</li>
+    </ol>
+    <div class="resultat"><strong>Tu dois voir</strong><p>Un compte rendu : combien d’emails sont partis, combien ont été ignorés (pas d’adresse, ou pas encore de ligne de suivi) et combien ont échoué. L’email est aussi gardé dans l’historique de la fiche de chaque personne.</p></div>
+    <div class="sipas"><strong>À savoir</strong>
+      <p>Les personnes ne voient jamais les adresses des autres. Pour cacher une longue adresse derrière un mot, écris <code>[Répondre](adresse)</code> : la personne voit un bouton.</p>
     </div>
   </article>
 

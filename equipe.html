@@ -147,6 +147,8 @@ main { padding: 0 0 40px; min-width: 0; }
 .barre-liste { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
 .barre-liste .compte { margin: 0; }
 .barre-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.zone-case { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -8px 4px -8px -8px; cursor: pointer; vertical-align: middle; }
+.zone-case input[type=checkbox] { width: 24px; height: 24px; margin: 0; cursor: pointer; }
 .mail-groupe-mode { margin: 0 0 6px; padding: 7px 12px; border-radius: 10px; font-weight: 700; font-size: .9rem; }
 .mail-groupe-mode.test { background: var(--p-or, #FBEFCF); color: var(--p-or-t, #6B4A08); }
 .mail-groupe-mode.reel { background: var(--p-vert, #D8F1E0); color: var(--p-vert-t, #17603A); }
@@ -1087,7 +1089,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.93-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.96-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -1783,7 +1785,9 @@ function ouvrirVisionneuse(adresse, mime, nom, lienDrive, blobUrl) {
   else if (mime === 'application/pdf') { const f = document.createElement('iframe'); f.src = adresse; f.title = nom || 'Document'; corps.appendChild(f); }
   else { corps.appendChild(el('p', 'meta', "Ce type de fichier ne s'affiche pas ici. Utilise « Télécharger ».")); }
   v.appendChild(barre); v.appendChild(corps);
-  v.addEventListener('click', (e) => { if (e.target === v) fermerVisionneuse(); });
+  let appuiFond = false;   // v3.94 : on ferme seulement si on a appuyé ET relâché sur le fond
+  v.addEventListener('mousedown', (e) => { appuiFond = (e.target === v); });
+  v.addEventListener('click', (e) => { if (e.target === v && appuiFond) fermerVisionneuse(); appuiFond = false; });
   document.addEventListener('keydown', toucheVisionneuse);
   document.body.appendChild(v);
   x.focus();
@@ -2428,8 +2432,8 @@ function construireBenevoles(z, r) {
   const sEm = el('div', '', ''); sEm.setAttribute('role', 'status'); const bEm = el('button', 'btn', 'Enregistrer'); bEm.type = 'button'; bEm.id = 'reg-enregistrer-emails';
   bEm.addEventListener('click', () => enregistrer(sEm, bEm, async () => gardeReglages(await appelReglages({ op: 'reglages_ecrire', valeurs: { email_benevoles: eb.saisie.value } }))));
   ad.appendChild(bEm); ad.appendChild(sEm); z.appendChild(ad);
-  const li = blocReglages('Liste dorée et liste noire', "Une adresse email par ligne. Quand l'email d'un bénévole est dans une liste, une étoile (liste dorée) ou un carré noir (liste noire) apparaît à côté de son nom.");
-  const bLi = champsEnregistrables(li, [['liste_doree', 'Liste dorée (★)', r.listes.doree, 'une adresse par ligne', 6], ['liste_noire', 'Liste noire (■)', r.listes.noire, 'une adresse par ligne', 6], ['emails_de_test', 'Adresses de test (réutilisables sans avertissement ni limite)', r.listes.test, 'une adresse par ligne', 4]]);
+  const li = blocReglages('Liste dorée et liste noire', "Une ligne = un email, OU un téléphone, OU un nom (prénom et nom, dans n'importe quel ordre). Quand l'email, le téléphone ou le nom d'un bénévole est dans une liste, une étoile (liste dorée) ou un carré noir (liste noire) apparaît à côté de son nom.");
+  const bLi = champsEnregistrables(li, [['liste_doree', 'Liste dorée (★)', r.listes.doree, 'un email, un téléphone ou un nom par ligne', 6], ['liste_noire', 'Liste noire (■)', r.listes.noire, 'un email, un téléphone ou un nom par ligne', 6], ['emails_de_test', 'Adresses de test (réutilisables sans avertissement ni limite)', r.listes.test, 'une adresse par ligne', 4]]);
   bLi.id = 'reg-enregistrer-listes'; z.appendChild(li);
   const tx = blocReglages('Emails des bénévoles', 'Les 4 emails envoyés aux bénévoles. Ils ne dépendent d\'aucun pôle.');
   r.textes.filter((t) => /^benevole_/.test(t.cle)).forEach((t) => tx.appendChild(detailTexte({
@@ -3779,9 +3783,12 @@ function majBoutonsGroupe(k) {
 }
 function majBoutonsGroupeB() { majBoutonsGroupe('b'); }
 function caseGroupe(k, i) {
-  const g = GROUPES[k], c = document.createElement('input'); c.type = 'checkbox'; c.checked = g.sel.has(i.id); c.setAttribute('aria-label', 'Sélectionner ' + g.nom(i)); c.style.marginRight = '8px';
+  const g = GROUPES[k], c = document.createElement('input'); c.type = 'checkbox'; c.checked = g.sel.has(i.id); c.setAttribute('aria-label', 'Sélectionner ' + g.nom(i));
   c.addEventListener('change', () => { if (c.checked) g.sel.add(i.id); else g.sel.delete(i.id); majBoutonsGroupe(k); });
-  return c;
+  // v3.94 : case plus grande, dans une zone de clic large (un clic à côté ne ouvre plus la fiche)
+  const zone = document.createElement('label'); zone.className = 'zone-case'; zone.appendChild(c);
+  zone.addEventListener('click', (e) => e.stopPropagation());
+  return zone;
 }
 ['c', 'p', 'b'].forEach((k) => {
   $('btn-' + k + '-tout').addEventListener('click', () => {
@@ -3814,12 +3821,17 @@ function dessinerDestMail() {
 function ouvrirMailGroupe(k) {
   groupeOuvert = k; destOuverts = false; confirmeGroupe = false; dessinerDestMail();
   const m = $('gm-mode'); m.className = 'mail-groupe-mode ' + (modeEnvoi === 'REEL' ? 'reel' : 'test');
-  m.textContent = modeEnvoi === 'REEL' ? 'Mode REEL : chaque personne reçoit vraiment cet email.' : "Mode TEST : les emails partent à l'adresse de test, pas aux personnes.";
+  m.hidden = !(compte && compte.role === 'maitre');   // v3.94 : seule l'organisatrice principale voit ce bandeau
+  m.textContent = modeEnvoi === 'REEL' ? '🟢 Envoi réel : chaque personne cochée recevra cet email.' : "🟡 Essai : personne ne recevra cet email. Tout part à l'adresse de test.";
   $('gm-resultat').className = 'message'; $('gm-resultat').textContent = ''; $('btn-gm-envoyer').textContent = 'Envoyer';
   $('gm-panneau').hidden = false; $('gm-objet').focus();
 }
 $('btn-gm-fermer').addEventListener('click', () => { $('gm-panneau').hidden = true; confirmeGroupe = false; });
-$('gm-panneau').addEventListener('click', (e) => { if (e.target === $('gm-panneau')) { $('gm-panneau').hidden = true; confirmeGroupe = false; } });
+// v3.94 : le panneau ne se ferme que si on appuie ET relâche la souris sur le fond.
+// Avant : sélectionner du texte puis relâcher la souris hors de la fenêtre la fermait.
+let gmAppuiSurFond = false;
+$('gm-panneau').addEventListener('mousedown', (e) => { gmAppuiSurFond = (e.target === $('gm-panneau')); });
+$('gm-panneau').addEventListener('click', (e) => { if (e.target === $('gm-panneau') && gmAppuiSurFond) { $('gm-panneau').hidden = true; confirmeGroupe = false; } gmAppuiSurFond = false; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('gm-panneau').hidden) { $('gm-panneau').hidden = true; confirmeGroupe = false; } });
 ['gm-objet', 'gm-corps'].forEach((id) => $(id).addEventListener('input', () => { confirmeGroupe = false; $('btn-gm-envoyer').textContent = 'Envoyer'; }));
 $('btn-gm-envoyer').addEventListener('click', async () => {
