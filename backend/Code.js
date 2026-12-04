@@ -108,7 +108,7 @@ function clesDeEdition_(props, prefixes) {
   });
 }
 
-const VERSION = 'v3.93-2027';
+const VERSION = 'v3.96-2027';
 
 const CATEGORIES = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 
@@ -295,6 +295,7 @@ const COLUMNS = [
   { key: "timestamp", label: "Date d’inscription", group: "admin", width: 180 },
 
   { key: "drive_folder", label: "Dossier Drive", group: "links", width: 260 },
+  { key: "media_folder", label: "Dossier Médias", group: "links", width: 260 },   // v3.95 : lien du dossier Médias de la personne (photos + fiche média)
 
   { key: "submission_id", label: "Référence d’inscription", group: "admin", width: 280 },
 
@@ -1024,6 +1025,8 @@ function columnsFor_(tab) {
   const front = ['category', 'name', 'drive_folder', 'document_url'];
 
   const contact = front.concat(['phone', 'email', 'first_name', 'last_name']);
+  // v3.95 : « Dossier Médias » juste après « Dossier Drive », dans les onglets des pôles (pas Bénévoles, pas le récapitulatif)
+  const contactPole = ['category', 'name', 'drive_folder', 'media_folder', 'document_url', 'phone', 'email', 'first_name', 'last_name'];
 
   const tail = ['submission_id'];
 
@@ -1057,7 +1060,7 @@ function columnsFor_(tab) {
 
   const seo = ['seo_title', 'post_excerpt', 'slug'];
 
-  return select(contact.concat(presentation, members, profiles, technical,
+  return select(contactPole.concat(presentation, members, profiles, technical,
 
     ['other_needs'], seo, ['contract_file', 'payment_proof', 'insurance_file', 'insurance_note', 'hygiene_file', 'hygiene_note', 'accueil', 'accueil_data', 'consent', 'timestamp'], tail));
 

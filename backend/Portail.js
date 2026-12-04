@@ -91,8 +91,8 @@ const REGLAGES_DEFAUT = [
   ['message_ferme_candidatures', '', 'Message montré au public quand les candidatures sont fermées. Vide : message habituel.'],
   ['message_ferme_formulaire_final', '', 'Message montré au public quand le dossier final est fermé. Vide : message habituel.'],
   ['message_ferme_benevoles', '', 'Message montré au public quand les bénévoles sont fermés. Vide : message habituel.'],
-  ['liste_doree', '', 'Liste dorée des bénévoles : une adresse email par ligne. Une étoile apparaît à côté de leur nom.'],
-  ['liste_noire', '', 'Liste noire des bénévoles : une adresse email par ligne. Un carré noir apparaît à côté de leur nom.'],
+  ['liste_doree', '', 'Liste dorée des bénévoles : un email, un téléphone ou un nom (prénom et nom) par ligne. Une étoile apparaît à côté de leur nom.'],
+  ['liste_noire', '', 'Liste noire des bénévoles : un email, un téléphone ou un nom (prénom et nom) par ligne. Un carré noir apparaît à côté de leur nom.'],
   ['lien_dossier_images', '', "Adresse (https) du dossier Drive des visuels du festival : un bouton « Dossier images » apparaît dans le menu du Portail."]
 ];
 
@@ -180,6 +180,7 @@ function installerPortail() {
   creerOnglet_(classeur, P_TABS.JOURNAL, JOURNAL_HEADERS, []);
   creerOnglet_(classeur, P_TABS.CANDIDATURES, CANDIDATURES_HEADERS, []);
   completerReglages_(classeur.getSheetByName(P_TABS.REGLAGES));
+  try { remplirDossiersMedias(); } catch (errMedias) { Logger.log('Dossier Médias : ' + errMedias.message); }   // v3.95
   try {
     installerDeclencheurRecap_();
   } catch (errDeclencheur) {
@@ -1088,10 +1089,11 @@ function personnesInvitables_(sourceId) {
     const mail = String(i.email || '').trim().toLowerCase();
     if (!mail) { exclus.sans_email++; return; }
     if (!accord[String(i.id)]) { exclus.sans_accord++; return; }
-    if (listes.noire.indexOf(mail) >= 0) { exclus.liste_noire++; return; }
+    const persoListe = { tel: i.telephone, prenom: i.prenom, nom: i.nom };
+    if (eqMarqueBenevole_(i.email, [], listes.noire, persoListe) === 'noire') { exclus.liste_noire++; return; }
     if (dejaInvites[mail]) { exclus.deja_invites++; return; }
     if (dejaCandidats[mail]) { exclus.deja_candidats++; return; }
-    items.push({ id: String(i.id), prenom: i.prenom, nom: i.nom, email: i.email, telephone: i.telephone || '', pole: i.pole, projet: i.projet, doree: listes.doree.indexOf(mail) >= 0 });
+    items.push({ id: String(i.id), prenom: i.prenom, nom: i.nom, email: i.email, telephone: i.telephone || '', pole: i.pole, projet: i.projet, doree: eqMarqueBenevole_(i.email, listes.doree, [], persoListe) === 'doree' });
   });
   return { items: items, exclus: exclus };
 }
@@ -3016,7 +3018,7 @@ function dossierRecuResume_(d) {
 function volantsReponseValide_(v) {
   const texte = clean_(v);
   if (!texte) return { erreur: 'Réponds à la question : choisis des musiciens, ou « Aucun ».' };
-  const morceaux = texte.split(/\s*,\s*(?=Simon|Brice|Tania|Férenz|Sito|Aucun)/);
+  const morceaux = texte.split(/\s*,\s*(?=Simon|Brice|Tainan|Férenz|Sito|Aucun)/);
   if (morceaux.indexOf('Aucun') >= 0 && morceaux.length > 1) return { erreur: '« Aucun » ne se choisit pas avec des musiciens.' };
   return { texte: texte.slice(0, 500) };
 }
@@ -3149,8 +3151,54 @@ function mediaSynchroniserDossier_(folder, row, category) {
   const photosSrc = folder.getFoldersByName('Photos'), origSrc = folder.getFoldersByName('Originaux');
   if (photosSrc.hasNext()) mediaMiroir_(photosSrc.next(), subfolder_(personne, 'Photos'), ['Galerie', 'Portraits']);
   if (origSrc.hasNext()) mediaMiroir_(origSrc.next(), subfolder_(personne, 'Originaux'), []);
+  // v3.95 : on note le lien du dossier Médias dans la colonne « Dossier Médias » (rien d'autre n'est modifié, aucun partage).
+  // Fait avant la fiche média : le dossier existe déjà, même si la fiche échoue.
+  try { mediaLienEnregistrer_(classeur_(), TABS[category] || category, row.submission_id, personne.getUrl()); } catch (errLien) { Logger.log('Lien Médias : ' + errLien.message); }
   mediaFiche_(personne, row, assets);
   return { ok: true };
+}
+// v3.95 : écrit le lien dans la seule cellule « Dossier Médias » de la ligne (retrouvée par sa référence). Renvoie true si c'est noté.
+function mediaLienEnregistrer_(classeur, tab, submissionId, url) {
+  if (!tab || !submissionId || !url) return false;
+  const f = classeur.getSheetByName(tab); if (!f || f.getLastRow() < 2) return false;
+  const entetes = f.getRange(1, 1, 1, f.getLastColumn()).getValues()[0];
+  const cMedia = entetes.indexOf('Dossier Médias') + 1, cId = entetes.indexOf('Référence d’inscription') + 1;
+  if (!cMedia || !cId) return false;
+  const ids = f.getRange(2, cId, f.getLastRow() - 1, 1).getValues();
+  const k = ids.findIndex(function (v) { return String(v[0]) === String(submissionId); });
+  if (k < 0) return false;
+  const cellule = f.getRange(k + 2, cMedia);
+  if (String(cellule.getValue()) === String(url)) return true;
+  cellule.setNumberFormat('@'); cellule.setValue(url);
+  return true;
+}
+// v3.95 : remplit « Dossier Médias » pour les dossiers déjà reçus. Lecture seule sur Drive : on retrouve le dossier Médias par son nom, on ne crée rien, on ne change aucun partage.
+// Lancée par installerPortail ; peut aussi être lancée à la main.
+function remplirDossiersMedias() {
+  const debut = Date.now(), classeur = classeur_();
+  let notes = 0, introuvables = 0, restants = 0;
+  CATEGORIES.forEach(function (pole) {
+    const tab = TABS[pole]; if (!tab) return;
+    if (!classeur.getSheetByName(tab)) return;
+    ensureSheet_(classeur, tab);   // ajoute la colonne « Dossier Médias » si elle manque (les données se replacent par titre de colonne)
+    const f = classeur.getSheetByName(tab); if (f.getLastRow() < 2) return;
+    const entetes = f.getRange(1, 1, 1, f.getLastColumn()).getValues()[0];
+    const cDrive = entetes.indexOf('Dossier Drive'), cMedia = entetes.indexOf('Dossier Médias'), cId = entetes.indexOf('Référence d’inscription');
+    if (cDrive < 0 || cMedia < 0 || cId < 0) return;
+    const lignes = f.getRange(2, 1, f.getLastRow() - 1, entetes.length).getValues();
+    lignes.forEach(function (l) {
+      if (!l[cId] || !l[cDrive] || String(l[cMedia] || '').trim()) return;
+      if (Date.now() - debut > 270000) { restants++; return; }
+      try {
+        const nom = folderFromUrl_(String(l[cDrive])).getName();
+        const id = mediaDossierTrouver_(nom, pole);
+        if (!id) { introuvables++; return; }
+        if (mediaLienEnregistrer_(classeur, tab, String(l[cId]), 'https://drive.google.com/drive/folders/' + id)) notes++;
+      } catch (err) { Logger.log('Dossier Médias : ' + err.message); introuvables++; }
+    });
+  });
+  Logger.log('Dossier Médias : ' + notes + ' liens notés, ' + introuvables + ' sans dossier Médias, ' + restants + ' restants (relancer la fonction).');
+  return { notes: notes, introuvables: introuvables, restants: restants };
 }
 // Retrouve le dossier média d'un participant (pour le retirer à la corbeille). Renvoie l'id ou ''.
 function mediaDossierTrouver_(nomDossier, category) {

@@ -1257,17 +1257,48 @@ function eqDetailParticipant_(id, tab) {
   return { ok: true, detail: detail, listes: SUIVI_LISTES, mode: eqConfig_().mode };
 }
 
-// Marque d'un bénévole selon l'email : liste noire (carré noir) avant liste dorée (étoile), sinon rien.
-function eqMarqueBenevole_(email, doree, noire) {
+// Marque d'un bénévole : liste noire (carré noir) avant liste dorée (étoile), sinon rien.
+// v3.96 : une ligne des listes peut être un email, un numéro de téléphone ou un nom (prénom et nom, dans n'importe quel ordre).
+// perso (facultatif) : { tel, prenom, nom, nomComplet } en plus de l'email.
+function eqSansAccents_(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function eqMotsNom_(t) { return eqSansAccents_(t).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' '); }
+function eqChiffresTel_(t) {
+  const c = String(t || '').replace(/\D/g, '');
+  return c.length >= 9 ? c.slice(-9) : '';   // 06 12 34 56 78, +33 6 12 34 56 78 et 0033612345678 donnent la même clé
+}
+// Une ligne de liste devient une clé : { email } ou { tel } ou { nom }.
+function eqCleListe_(ligne) {
+  const l = String(ligne || '').trim();
+  if (!l) return null;
+  if (l.indexOf('@') >= 0) return { email: l.toLowerCase() };
+  if (/\d/.test(l) && !/[a-zA-Z\u00C0-\u017F]/.test(l)) { const t = eqChiffresTel_(l); return t ? { tel: t } : null; }
+  const n = eqMotsNom_(l);
+  return n && n.split(' ').length >= 2 ? { nom: n } : null;   // un seul mot est trop vague : jamais de marque
+}
+function eqDansListe_(liste, email, perso) {
   const a = String(email || '').trim().toLowerCase();
-  if (!a) return '';
-  if (noire.indexOf(a) >= 0) return 'noire';
-  if (doree.indexOf(a) >= 0) return 'doree';
+  const tel = eqChiffresTel_(perso && perso.tel);
+  const noms = {};
+  if (perso) {
+    [String(perso.prenom || '') + ' ' + String(perso.nom || ''), String(perso.nomComplet || '')].forEach(function (x) { const n = eqMotsNom_(x); if (n && n.split(' ').length >= 2) noms[n] = true; });
+  }
+  for (let i = 0; i < liste.length; i++) {
+    const k = eqCleListe_(liste[i]);
+    if (!k) continue;
+    if (k.email && a && k.email === a) return true;
+    if (k.tel && tel && k.tel === tel) return true;
+    if (k.nom && noms[k.nom]) return true;
+  }
+  return false;
+}
+function eqMarqueBenevole_(email, doree, noire, perso) {
+  if (eqDansListe_(noire, email, perso)) return 'noire';
+  if (eqDansListe_(doree, email, perso)) return 'doree';
   return '';
 }
 function eqListesBenevoles_() {
   const r = lireReglages_();
-  const lire = function (v) { return String(v || '').split('\n').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean); };
+  const lire = function (v) { return String(v || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
   return { doree: lire(r.liste_doree), noire: lire(r.liste_noire) };
 }
 // « Toute la période » ou « 22/05, 23/05 » : la liste des jours (jj/mm) où la personne est disponible. Vide si rien n'a été indiqué (ancienne candidature).
@@ -1303,7 +1334,7 @@ function eqListeBenevoles_() {
       motivation: motivation.length > 160 ? motivation.slice(0, 160) + '...' : motivation,
       dossier: String(o.drive_folder || ''), fiche: String(o.document_url || ''),
       selection: s ? (s['Sélection'] || '') : '', alerte: s ? String(s['Alerte'] || '') : '', email_a_envoyer: !!enAttente[id], sans_suivi: !s, contrat_signe: !!contrats[id],
-      marque: eqMarqueBenevole_(o.email, marques.doree, marques.noire),
+      marque: eqMarqueBenevole_(o.email, marques.doree, marques.noire, { tel: o.phone, prenom: o.first_name, nom: o.last_name, nomComplet: o.name }),
       choix1: String(o.volunteer_team_1 || ''), choix2: String(o.volunteer_team_2 || ''), pole_definitif: String(o.volunteer_final_team || ''),
       jours: eqJoursDispo_(o.volunteer_dates), dispo: String(o.volunteer_dates || ''),
       deja_mantra: /^Oui, (en tant que bénévole|les deux)/.test(String(o.volunteer_mantra_past || '')), autres_festivals: /^Oui/.test(String(o.volunteer_other_festivals || '')),
@@ -1323,7 +1354,7 @@ function eqDetailBenevole_(id) {
   const detail = {
     genre: 'benevole', id: id, projet: String(o.name || ''), prenom: String(o.first_name || ''), nom: String(o.last_name || ''),
     email: String(o.email || ''), telephone: telFr_(o.phone), date: eqDate_(o.timestamp),
-    marque: (function () { const m = eqListesBenevoles_(); return eqMarqueBenevole_(o.email, m.doree, m.noire); })(),
+    marque: (function () { const m = eqListesBenevoles_(); return eqMarqueBenevole_(o.email, m.doree, m.noire, { tel: o.phone, prenom: o.first_name, nom: o.last_name, nomComplet: o.name }); })(),
     equipes: [o.volunteer_team_1, o.volunteer_team_2].map(function (t) { return String(t || ''); }).filter(Boolean),
     motivation: String(o.volunteer_motivation || ''), dossier: String(o.drive_folder || ''), fiche: String(o.document_url || ''), fiche_pdf: lienPdfFiche_(o.document_url, o.drive_folder),
     pole_definitif: String(o.volunteer_final_team || ''),
@@ -1543,7 +1574,7 @@ const EQ_REGLAGES_EQUIPE = {
   date_reponses: 'court', date_limite_dossier: 'court', modification_invite_limite: 'court', modification_invite_limite_artiste: 'court', modification_invite_limite_atelier: 'court',
   lien_faq: 'lien', lien_infos_pratiques: 'lien', lien_whatsapp: 'lien', lien_whatsapp_benevoles: 'lien', lien_formulaire_final: 'lien',
   contrat_obligatoire: 'oui_non', code_partage_actif: 'oui_non', email_benevoles: 'email', recap_actif: 'oui_non',
-  liste_doree: 'listemails', liste_noire: 'listemails', emails_de_test: 'listemails', iban_obligatoire: 'oui_non', lien_dossier_images: 'lien',
+  liste_doree: 'listepersonnes', liste_noire: 'listepersonnes', emails_de_test: 'listemails', iban_obligatoire: 'oui_non', lien_dossier_images: 'lien',
   candidatures_debut: 'date_vide', candidatures_fin: 'date_vide', formulaire_final_debut: 'date_vide', formulaire_final_fin: 'date_vide', benevoles_debut: 'date_vide', benevoles_fin: 'date_vide'
 };
 const EQ_REGLAGES_ADMIN = { mode_envoi: 'mode', email_test: 'email', nom_expediteur: 'nom', mot_de_passe_equipe: 'motdepasse', edition: 'nom', logo_portail: 'image', image_accueil: 'image' };
@@ -1585,6 +1616,20 @@ function eqValiderValeur_(type, brut) {
       if (!vus[adr]) { vus[adr] = true; liste.push(adr); }
     }
     if (liste.length > 400) return non('Une liste ne peut pas dépasser 400 adresses.');
+    return { ok: true, valeur: liste.join('\n') };
+  }
+  if (type === 'listepersonnes') {
+    const vus = {}, liste = [];
+    const lignes = v.split('\n');
+    for (let i = 0; i < lignes.length; i++) {
+      const l = lignes[i].trim();
+      if (!l) continue;
+      if (l.length > 120) return non('Cette ligne est trop longue : ' + l.slice(0, 60));
+      if (!eqCleListe_(l)) return non('Cette ligne n\'est ni un email, ni un téléphone, ni un nom (prénom et nom) : ' + l.slice(0, 60));
+      const cle = l.toLowerCase();
+      if (!vus[cle]) { vus[cle] = true; liste.push(l); }
+    }
+    if (liste.length > 600) return non('Une liste ne peut pas dépasser 600 lignes.');
     return { ok: true, valeur: liste.join('\n') };
   }
   if (type === 'nom_vide') return v.length <= 80 && v.indexOf('\n') < 0 ? { ok: true, valeur: v } : non('Ce nom est trop long (80 caractères au maximum, sur une seule ligne).');
