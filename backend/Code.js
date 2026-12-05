@@ -108,7 +108,7 @@ function clesDeEdition_(props, prefixes) {
   });
 }
 
-const VERSION = 'v3.96-2027';
+const VERSION = 'v3.97-2027';
 
 const CATEGORIES = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 
@@ -249,6 +249,7 @@ const COLUMNS = [
   { key: "stand_kw", label: "Électricité du stand : puissance totale (kW)", group: "standtech", width: 200 },
 
   { key: "flying_musicians", label: "Musiciens volants", group: "artisttech", width: 260 },
+  { key: "artist_lodging", label: "Hébergement", group: "artisttech", width: 260 },
 
   { key: "other_needs", label: "Autres besoins / contraintes", group: "technical", width: 320 },
 
@@ -577,6 +578,7 @@ function doPost(e) {
     if (category !== 'Artiste' && !data.insurance && clean_(data.insurance_note).length < 10) throw new Error("L'attestation d'assurance est obligatoire pour ce pôle : ajoute-la, ou explique pourquoi tu n'en as pas.");
     // IBAN (artistes et ateliers) : facultatif. Contrôlé et rangé à part avant de créer le moindre dossier Drive. Ignoré pour les autres pôles.
     if (category === 'Artiste' && !clean_((data.technical || {}).volants)) throw new Error('Réponds à la question sur les musiciens volants : choisis des musiciens, ou « Aucun ».');
+    if (category === 'Artiste' && clean_((data.technical || {}).hebergement) && hebergementArtistesChoix_().indexOf(clean_((data.technical || {}).hebergement)) < 0) throw new Error('Ce choix d\u2019h\u00e9bergement n\u2019existe plus : choisis dans la liste, ou ne r\u00e9ponds pas.');
     if (ibanObligatoire_(category) && !clean_(data.iban)) throw new Error("L'IBAN est obligatoire : le versement se fait par virement bancaire.");
     if (clean_(data.iban) && IBAN_POLES.indexOf(category) >= 0) {
       if (!ibanValide_(data.iban)) throw new Error("Cet IBAN ne semble pas valide. Vérifie-le, ou laisse le champ vide et préviens ta référente.");
@@ -777,6 +779,8 @@ function doPost(e) {
       sound_connections: clean_(tech.sound),
 
       flying_musicians: clean_(tech.volants),
+
+      artist_lodging: category === 'Artiste' ? clean_(tech.hebergement) : '',
 
       technical_sheet: techFile,
 
@@ -1052,7 +1056,7 @@ function columnsFor_(tab) {
 
   const profiles = ['instagram', 'facebook', 'website', 'other_link', 'video_url'];
 
-  const technical = tab === 'Artistes' ? ['duration', 'people_on_stage', 'sound_connections', 'flying_musicians']
+  const technical = tab === 'Artistes' ? ['duration', 'people_on_stage', 'sound_connections', 'flying_musicians', 'artist_lodging']
 
     : tab === 'Ateliers' ? ['duration', 'people_on_stage', 'sound_connections', 'technical_sheet', 'workshop_duration', 'workshop_capacity', 'workshop_audio', 'workshop_electricity', 'workshop_kw']
 
@@ -2243,7 +2247,7 @@ function createSummary_(folder, row, assets, book, tab) {
 
 
 
-    const techKeys = ['duration', 'people_on_stage', 'sound_connections', 'flying_musicians', 'workshop_duration', 'workshop_capacity',
+    const techKeys = ['duration', 'people_on_stage', 'sound_connections', 'flying_musicians', 'artist_lodging', 'workshop_duration', 'workshop_capacity',
 
       'workshop_audio', 'workshop_electricity', 'workshop_kw', 'stand_width_m', 'stand_depth_m', 'stand_electricity', 'stand_kw', 'other_needs'];
 

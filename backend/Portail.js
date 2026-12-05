@@ -56,6 +56,7 @@ const EMAIL_PAR_STATUT = {
   'Confirmation': { 'Confirmé': 'confirmee' }
 };
 
+const HEBERGEMENT_ARTISTES_DEFAUT = 'Je dors en tente\nJe dors dans mon van\nJe souhaite bénéficier d’un lit (sous réserve de disponibilité)';
 const REGLAGES_DEFAUT = [
   ['premier_jour', '2027-05-26', 'Premier jour du festival (AAAA-MM-JJ) : les jours proposés dans le Planning.'],
   ['dernier_jour', '2027-05-30', 'Dernier jour du festival (AAAA-MM-JJ).'],
@@ -93,7 +94,8 @@ const REGLAGES_DEFAUT = [
   ['message_ferme_benevoles', '', 'Message montré au public quand les bénévoles sont fermés. Vide : message habituel.'],
   ['liste_doree', '', 'Liste dorée des bénévoles : un email, un téléphone ou un nom (prénom et nom) par ligne. Une étoile apparaît à côté de leur nom.'],
   ['liste_noire', '', 'Liste noire des bénévoles : un email, un téléphone ou un nom (prénom et nom) par ligne. Un carré noir apparaît à côté de leur nom.'],
-  ['lien_dossier_images', '', "Adresse (https) du dossier Drive des visuels du festival : un bouton « Dossier images » apparaît dans le menu du Portail."]
+  ['lien_dossier_images', '', "Adresse (https) du dossier Drive des visuels du festival : un bouton « Dossier images » apparaît dans le menu du Portail."],
+  ['hebergement_artistes', HEBERGEMENT_ARTISTES_DEFAUT, "Hébergement des artistes dans le dossier final (étape Besoins techniques) : un choix par ligne, réponse facultative. Vide = la question n'apparaît pas."]
 ];
 
 // Messages montrés au public quand quelque chose est fermé (clairs, pour éviter les questions).
@@ -1872,6 +1874,13 @@ const VALEURS_VALIDEES = {
 const POLE_AFFICHAGE = { 'Atelier': 'Workshops', 'Artisan': 'Artisanat' };
 function nomAffiche_(nom) { return POLE_AFFICHAGE[nom] || nom; }
 
+// Choix d'hébergement des artistes (réglage « hebergement_artistes », un choix par ligne). Réglage absent = choix de départ ; réglage vide = question cachée.
+function hebergementArtistesChoix_() {
+  const r = lireReglages_();
+  const brut = r.hebergement_artistes === undefined ? HEBERGEMENT_ARTISTES_DEFAUT : String(r.hebergement_artistes);
+  return brut.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+}
+
 function configPublique_() {
   const cache = CacheService.getScriptCache();
   const memo = cache.get(cleProp_('cfg_public'));
@@ -1893,6 +1902,7 @@ function configPublique_() {
     ouvert: { candidatures: ouvertDe('candidatures_ouvertes'), formulaire_final: ouvertDe('formulaire_final_ouvert'), benevoles: ouvertDe('benevoles_ouverts') },
     messages_fermes: { candidatures: messageFerme_('candidatures', r), formulaire_final: messageFerme_('formulaire_final', r), benevoles: messageFerme_('benevoles', r) },
     contrat_obligatoire: String(r.contrat_obligatoire || 'OUI').trim().toUpperCase() !== 'NON',
+    hebergement_artistes: hebergementArtistesChoix_(),
     iban_obligatoire: String(r.iban_obligatoire || 'OUI').trim().toUpperCase() !== 'NON',
     code_partage_actif: String(r.code_partage_actif || 'OUI').trim().toUpperCase() !== 'NON',
     engagements_version: ENGAGEMENTS_VERSION, engagements_benevoles: engagementsPublics_('Bénévoles'),

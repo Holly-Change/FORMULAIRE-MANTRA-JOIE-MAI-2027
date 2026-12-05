@@ -1574,7 +1574,7 @@ const EQ_REGLAGES_EQUIPE = {
   date_reponses: 'court', date_limite_dossier: 'court', modification_invite_limite: 'court', modification_invite_limite_artiste: 'court', modification_invite_limite_atelier: 'court',
   lien_faq: 'lien', lien_infos_pratiques: 'lien', lien_whatsapp: 'lien', lien_whatsapp_benevoles: 'lien', lien_formulaire_final: 'lien',
   contrat_obligatoire: 'oui_non', code_partage_actif: 'oui_non', email_benevoles: 'email', recap_actif: 'oui_non',
-  liste_doree: 'listepersonnes', liste_noire: 'listepersonnes', emails_de_test: 'listemails', iban_obligatoire: 'oui_non', lien_dossier_images: 'lien',
+  liste_doree: 'listepersonnes', liste_noire: 'listepersonnes', hebergement_artistes: 'listechoix', emails_de_test: 'listemails', iban_obligatoire: 'oui_non', lien_dossier_images: 'lien',
   candidatures_debut: 'date_vide', candidatures_fin: 'date_vide', formulaire_final_debut: 'date_vide', formulaire_final_fin: 'date_vide', benevoles_debut: 'date_vide', benevoles_fin: 'date_vide'
 };
 const EQ_REGLAGES_ADMIN = { mode_envoi: 'mode', email_test: 'email', nom_expediteur: 'nom', mot_de_passe_equipe: 'motdepasse', edition: 'nom', logo_portail: 'image', image_accueil: 'image' };
@@ -1617,6 +1617,19 @@ function eqValiderValeur_(type, brut) {
     }
     if (liste.length > 400) return non('Une liste ne peut pas dépasser 400 adresses.');
     return { ok: true, valeur: liste.join('\n') };
+  }
+  if (type === 'listechoix') {
+    const vus = {}, liste = [];
+    const lignes = v.split('\n');
+    for (let i = 0; i < lignes.length; i++) {
+      const l = lignes[i].trim();
+      if (!l) continue;
+      if (l.length > 150) return non('Ce choix est trop long (150 caractères au maximum) : ' + l.slice(0, 60));
+      const cle = l.toLowerCase();
+      if (!vus[cle]) { vus[cle] = true; liste.push(l); }
+    }
+    if (liste.length > 10) return non('Dix choix au maximum.');
+    return { ok: true, valeur: liste.join('\n') };   // liste vide permise : la question est cachée
   }
   if (type === 'listepersonnes') {
     const vus = {}, liste = [];
@@ -1717,7 +1730,7 @@ function eqReglagesLire_() {
     dates: { date_reponses: String(r.date_reponses || ''), date_limite_dossier: String(r.date_limite_dossier || ''), modification_invite_limite: String(r.modification_invite_limite || ''), modification_invite_limite_artiste: String(r.modification_invite_limite_artiste || ''), modification_invite_limite_atelier: String(r.modification_invite_limite_atelier || ''),
       candidatures_debut: dateIso_(r.candidatures_debut), candidatures_fin: dateIso_(r.candidatures_fin), formulaire_final_debut: dateIso_(r.formulaire_final_debut), formulaire_final_fin: dateIso_(r.formulaire_final_fin), benevoles_debut: dateIso_(r.benevoles_debut), benevoles_fin: dateIso_(r.benevoles_fin) },
     liens: { lien_faq: String(r.lien_faq || ''), lien_infos_pratiques: String(r.lien_infos_pratiques || ''), lien_whatsapp: String(r.lien_whatsapp || ''), lien_whatsapp_benevoles: String(r.lien_whatsapp_benevoles || ''), lien_formulaire_final: String(r.lien_formulaire_final || ''), lien_dossier_images: String(r.lien_dossier_images || '') },
-    listes: { doree: String(r.liste_doree || ''), noire: String(r.liste_noire || ''), test: String(r.emails_de_test || '') },
+    listes: { doree: String(r.liste_doree || ''), noire: String(r.liste_noire || ''), test: String(r.emails_de_test || ''), hebergement: r.hebergement_artistes === undefined ? HEBERGEMENT_ARTISTES_DEFAUT : String(r.hebergement_artistes) },
     contrat: { obligatoire: non('contrat_obligatoire') },
     dossier_final: { code_partage: non('code_partage_actif') },
     emails: { email_benevoles: String(r.email_benevoles || ''), recap_actif: non('recap_actif') },
