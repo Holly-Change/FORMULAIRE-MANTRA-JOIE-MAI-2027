@@ -95,7 +95,7 @@ const REGLAGES_DEFAUT = [
   ['liste_doree', '', 'Liste dorée des bénévoles : un email, un téléphone ou un nom (prénom et nom) par ligne. Une étoile apparaît à côté de leur nom.'],
   ['liste_noire', '', 'Liste noire des bénévoles : un email, un téléphone ou un nom (prénom et nom) par ligne. Un carré noir apparaît à côté de leur nom.'],
   ['lien_dossier_images', '', "Adresse (https) du dossier Drive des visuels du festival : un bouton « Dossier images » apparaît dans le menu du Portail."],
-  ['hebergement_artistes', HEBERGEMENT_ARTISTES_DEFAUT, "Hébergement des artistes dans le dossier final (étape Besoins techniques) : un choix par ligne, réponse facultative. Vide = la question n'apparaît pas."]
+  ['hebergement_artistes', HEBERGEMENT_ARTISTES_DEFAUT, "Hébergement des artistes dans le dossier final (étape « Tes documents », rubrique Hébergement) : un choix par ligne, réponse facultative. Vide = la question n'apparaît pas."]
 ];
 
 // Messages montrés au public quand quelque chose est fermé (clairs, pour éviter les questions).

@@ -1192,10 +1192,10 @@ function eqListeParticipants_() {
 }
 
 const EQ_GROUPES = {
-  presentation: 'Présentation', members: 'Membres', second: 'Deuxième personne', links: 'Liens',
+  lodging: 'Hébergement', presentation: 'Présentation', members: 'Membres', second: 'Deuxième personne', links: 'Liens',
   artisttech: 'Infos techniques', workshoptech: 'Infos techniques', standtech: 'Infos techniques', technical: 'Infos techniques', seo: 'Pour le site (SEO)'
 };
-const EQ_ORDRE_GROUPES = ['Présentation', 'Membres', 'Deuxième personne', 'Infos techniques', 'Liens', 'Pour le site (SEO)'];
+const EQ_ORDRE_GROUPES = ['Hébergement', 'Présentation', 'Membres', 'Deuxième personne', 'Infos techniques', 'Liens', 'Pour le site (SEO)'];
 // Déjà montrés ailleurs (titre, contact, boutons) ou purement techniques : pas répétés dans les cartes.
 const EQ_EXCLUS = ['accueil_data', 'category', 'name', 'phone', 'email', 'first_name', 'last_name', 'drive_folder', 'document_url', 'submission_id', 'timestamp', 'consent',
   'featured_image', 'gallery_folder', 'gallery_formats', 'contract_file', 'payment_proof', 'insurance_file', 'volunteer_portrait', 'volunteer_team_1', 'volunteer_team_2', 'volunteer_motivation'];

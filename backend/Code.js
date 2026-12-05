@@ -108,7 +108,7 @@ function clesDeEdition_(props, prefixes) {
   });
 }
 
-const VERSION = 'v3.97-2027';
+const VERSION = 'v3.98-2027';
 
 const CATEGORIES = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 
@@ -249,7 +249,7 @@ const COLUMNS = [
   { key: "stand_kw", label: "Électricité du stand : puissance totale (kW)", group: "standtech", width: 200 },
 
   { key: "flying_musicians", label: "Musiciens volants", group: "artisttech", width: 260 },
-  { key: "artist_lodging", label: "Hébergement", group: "artisttech", width: 260 },
+  { key: "artist_lodging", label: "Hébergement", group: "lodging", width: 260 },
 
   { key: "other_needs", label: "Autres besoins / contraintes", group: "technical", width: 320 },
 
@@ -1310,6 +1310,8 @@ const GROUP_COLORS = {
 
   links: '#247A79',
 
+  lodging: '#863368',
+
   artisttech: '#A34D32',
 
   workshoptech: '#A34D32',
@@ -2197,6 +2199,11 @@ function createSummary_(folder, row, assets, book, tab) {
 
 
 
+    if (String(row.artist_lodging || '').trim()) {
+      docSection_(body, 'HÉBERGEMENT', DOC_COLORS.violet || '#863368');
+      docTiles_(body, [['Hébergement', row.artist_lodging]]);
+    }
+
     docSection_(body, 'PRÉSENTATION');
 
     docBodyText_(body, row.post_content);
@@ -2247,7 +2254,7 @@ function createSummary_(folder, row, assets, book, tab) {
 
 
 
-    const techKeys = ['duration', 'people_on_stage', 'sound_connections', 'flying_musicians', 'artist_lodging', 'workshop_duration', 'workshop_capacity',
+    const techKeys = ['duration', 'people_on_stage', 'sound_connections', 'flying_musicians', 'workshop_duration', 'workshop_capacity',
 
       'workshop_audio', 'workshop_electricity', 'workshop_kw', 'stand_width_m', 'stand_depth_m', 'stand_electricity', 'stand_kw', 'other_needs'];
 
