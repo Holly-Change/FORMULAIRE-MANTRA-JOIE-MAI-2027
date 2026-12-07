@@ -592,6 +592,10 @@ li .ico-btn img { width: 24px; height: 24px; }
 .lignes-perso { display: grid; gap: 8px; margin: 6px 0 10px; }
 .ligne-perso { width: 100%; padding: 9px 12px; border: 2px dashed var(--ligne); border-radius: 12px; font: inherit; background: rgba(255, 255, 255, 0.9); }
 .marque-benevole { margin-left: 8px; font-size: 1.05em; }
+/* v3.100 : Corbeille (Administration) : une ligne par profil, texte à gauche, bouton Restaurer à droite */
+.corbeille-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,.08); }
+.corbeille-ligne span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.corbeille-ligne .btn { flex: 0 0 auto; }
 .marque-doree { color: #F5B800; text-shadow: 0 0 1px #B07C00; }   /* v3.99 : vrai doré, plus vif */
 .marque-noire { color: #111; }
 .admin-nouvelle-edition { margin-top: 26px; padding: 16px; border: 2px solid #C62828; border-radius: 14px; background: #FFF6F5; }
@@ -1089,7 +1093,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.99-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.101-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -2218,7 +2222,7 @@ function dessinerReglages() {
   const corps = el('div', 'reglages-corps');
   mise.appendChild(menu); mise.appendChild(corps); zone.appendChild(mise);
   const restreint = !!r.restreint;   // une référente ne reçoit que ses pôles
-  const defs = restreint ? [['compte', 'Mon compte']].concat(r.poles.map((p) => ['pole:' + p.nom, nomPole(p.nom)]))
+  const defs = restreint ? [['compte', 'Mon compte']].concat(r.poles.map((p) => ['pole:' + p.nom, nomPole(p.nom)])).concat(r.benevoles ? [['benevoles', 'Bénévoles']] : [])
     : [['general', 'Général']].concat(r.poles.map((p) => ['pole:' + p.nom, nomPole(p.nom)])).concat([['benevoles', 'Bénévoles'], ['compte', 'Mon compte'], ['admin', 'Administration']]);
   const panneaux = {};
   const ouvrir = (id) => {
@@ -2435,9 +2439,13 @@ function construireBenevoles(z, r) {
   const li = blocReglages('Liste dorée et liste noire', "Une ligne = un email, OU un téléphone, OU un nom (prénom et nom, dans n'importe quel ordre). Quand l'email, le téléphone ou le nom d'un bénévole est dans une liste, une étoile (liste dorée) ou un carré noir (liste noire) apparaît à côté de son nom.");
   const bLi = champsEnregistrables(li, [['liste_doree', 'Liste dorée (★)', r.listes.doree, 'un email, un téléphone ou un nom par ligne', 6], ['liste_noire', 'Liste noire (■)', r.listes.noire, 'un email, un téléphone ou un nom par ligne', 6], ['emails_de_test', 'Adresses de test (réutilisables sans avertissement ni limite)', r.listes.test, 'une adresse par ligne', 4]]);
   bLi.id = 'reg-enregistrer-listes'; z.appendChild(li);
-  const he = blocReglages('Hébergement des artistes', "Question facultative dans le dossier final des artistes (rubrique Hébergement, en haut de l'étape « Tes documents »). Une ligne par choix : un seul choix possible. Liste vide : la question n'apparaît pas.");
-  const bHe = champsEnregistrables(he, [['hebergement_artistes', 'Choix proposés', r.listes.hebergement, 'un choix par ligne', 5]]);
-  bHe.id = 'reg-enregistrer-hebergement'; z.appendChild(he);
+  const wa = blocReglages('Groupe WhatsApp des bénévoles', "Le lien d'invitation du groupe, envoyé dans l'email de bienvenue.");   // v3.101
+  champsEnregistrables(wa, [['lien_whatsapp_benevoles', 'Lien du groupe WhatsApp (bénévoles)', (r.liens || {}).lien_whatsapp_benevoles, 'https://chat.whatsapp.com/...']]); z.appendChild(wa);
+  if (!r.restreint) {   // v3.101 : l'hébergement des artistes reste à l'organisatrice principale
+    const he = blocReglages('Hébergement des artistes', "Question facultative dans le dossier final des artistes (rubrique Hébergement, en haut de l'étape « Tes documents »). Une ligne par choix : un seul choix possible. Liste vide : la question n'apparaît pas.");
+    const bHe = champsEnregistrables(he, [['hebergement_artistes', 'Choix proposés', r.listes.hebergement, 'un choix par ligne', 5]]);
+    bHe.id = 'reg-enregistrer-hebergement'; z.appendChild(he);
+  }
   const tx = blocReglages('Emails des bénévoles', 'Les 4 emails envoyés aux bénévoles. Ils ne dépendent d\'aucun pôle.');
   r.textes.filter((t) => /^benevole_/.test(t.cle)).forEach((t) => tx.appendChild(detailTexte({
     cle: t.cle, portee: 'commun', libelle: t.libelle, objet: t.objet, corps: t.corps, defaut: t.defaut, libelleRemettre: "Remettre le texte d'origine", messageRemis: "Texte d'origine remis",
