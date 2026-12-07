@@ -592,7 +592,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 .lignes-perso { display: grid; gap: 8px; margin: 6px 0 10px; }
 .ligne-perso { width: 100%; padding: 9px 12px; border: 2px dashed var(--ligne); border-radius: 12px; font: inherit; background: rgba(255, 255, 255, 0.9); }
 .marque-benevole { margin-left: 8px; font-size: 1.05em; }
-.marque-doree { color: #D9A21B; }
+.marque-doree { color: #F5B800; text-shadow: 0 0 1px #B07C00; }   /* v3.99 : vrai doré, plus vif */
 .marque-noire { color: #111; }
 .admin-nouvelle-edition { margin-top: 26px; padding: 16px; border: 2px solid #C62828; border-radius: 14px; background: #FFF6F5; }
 .admin-nouvelle-edition h3 { color: #8A1C14; margin-top: 0; }
@@ -1089,7 +1089,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.98-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.99-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -4805,7 +4805,7 @@ function dessinerDetail(d, listes, mode) {
     const dessinerC = () => {
       const cj = d.contrat_joint;
       etatC.className = 'contrat-etat-fiche ' + (cj ? 'ok' : 'ko');
-      etatC.textContent = cj ? '✓ Contrat ajouté : ' + cj.nom + ' (le ' + cj.date + ')' : ((d.contrat_obligatoire !== undefined ? d.contrat_obligatoire : d.contrat_requis) === false ? "Aucun contrat ajouté. Il n'est pas obligatoire pour le moment." : "Aucun contrat ajouté. L'email d'acceptation ne peut pas partir sans lui.");
+      etatC.textContent = cj ? '✓ Contrat ajouté : ' + cj.nom + ' (le ' + cj.date + ')' : ((d.contrat_obligatoire !== undefined ? d.contrat_obligatoire : d.contrat_requis) === false ? "Aucun contrat ajouté. Il n'est pas obligatoire pour le moment." : (genre === 'benevole' ? "Aucun contrat ajouté. L'email d'acceptation des bénévoles peut partir sans lui : tu pourras l'ajouter plus tard." : "Aucun contrat ajouté. L'email d'acceptation ne peut pas partir sans lui."));
       boutonC.textContent = cj ? 'Remplacer le contrat' : 'Ajouter le contrat';
       indiceC.textContent = cj ? 'Pour le remplacer, choisis un autre PDF : il est ajouté tout de suite.' : 'Choisis le PDF : il est ajouté tout de suite.';
       retirerC.hidden = !cj; confirmeRetrait = false; retirerC.textContent = 'Retirer le contrat';
