@@ -418,6 +418,7 @@ function eqPoleDePersonne_(id) {
   } catch (err) { /* inconnue : refusé pour une référente */ }
   return '';
 }
+const EQ_REGLAGES_REFERENTE_BENEV = ['liste_doree', 'liste_noire', 'email_benevoles', 'lien_whatsapp_benevoles', 'benevoles_ouverts', 'message_ferme_benevoles'];
 function eqPeutPole_(sess, pole) { return sess.role === 'maitre' || (!!pole && sess.poles.indexOf(pole) >= 0); }
 // Retourne null si c'est permis, sinon la réponse d'erreur à renvoyer.
 function eqPermission_(sess, op, data) {
@@ -425,6 +426,9 @@ function eqPermission_(sess, op, data) {
   const interdit = function (msg) { return { ok: false, interdit: true, error: msg || "Ton compte n'a pas accès à cette partie." }; };
   if (op === 'fiche_pdf') return eqPeutPole_(sess, eqPoleDuDossier_(clean_(data.dossier))) ? null : interdit("Cette fiche n'est pas dans ton pôle.");   // v3.78 : la fiche PDF suit la règle du pôle comme le reste
   if (['list', 'list_participants', 'list_benevoles', 'stats', 'reglages_lire', 'mon_code_changer', 'admin_login', 'editions_lire', 'quota_lire'].indexOf(op) >= 0) return null;
+  // v3.101 : une référente du pôle Bénévoles règle SES réglages (listes dorée/noire, email des réponses, groupe WhatsApp, ouverture, 4 emails) ; rien d'autre.
+  if (op === 'reglages_ecrire' && sess.poles.indexOf('Bénévoles') >= 0 && data.valeurs && typeof data.valeurs === 'object' && Object.keys(data.valeurs).length && Object.keys(data.valeurs).every(function (k) { return EQ_REGLAGES_REFERENTE_BENEV.indexOf(k) >= 0; })) return null;
+  if (op === 'texte_ecrire' && !data.pole && /^benevole_/.test(clean_(data.cle)) && sess.poles.indexOf('Bénévoles') >= 0) return null;
   if (['stats_detail', 'reglages_ecrire', 'donnees_ecrire', 'valeurs_validees_apercu', 'valeurs_validees_appliquer', 'volants_apercu', 'volants_copier'].indexOf(op) >= 0) return interdit('Cette partie est réservée aux organisatrices principales.');
   if (op === 'pole_ecrire') return eqPeutPole_(sess, clean_(data.nom)) && CATEGORIES.indexOf(clean_(data.nom)) >= 0 ? null : interdit('Tu ne peux modifier que les réglages de ton pôle.');
   if (op === 'email_exemple' || op === 'email_test_moi' || op === 'formulaires_verifier') return CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux voir que les formulaires de ton pôle.');
@@ -471,13 +475,32 @@ function eqRaisonsGlobales_() {
   });
   return sortie;
 }
+// v3.101 : après une écriture, une référente ne reçoit que sa version réduite des réglages (jamais tous les réglages).
+function eqPourSess_(sess, r) {
+  if (!r || !r.ok || sess.role === 'maitre' || !r.poles) return r;
+  const reduit = eqReglagesPour_(sess);
+  if (!reduit || !reduit.ok) return r;
+  ['enregistre', 'pole_raison', 'ouvertures_raisons', 'avertissement'].forEach(function (k) { if (r[k] !== undefined) reduit[k] = r[k]; });
+  return reduit;
+}
 function eqReglagesPour_(sess) {
   const r = eqReglagesLire_();
   if (!r || !r.ok) return r;
   r.compte = eqComptePublic_(sess);
   if (sess.role === 'maitre') return r;
-  return { ok: true, restreint: true, compte: r.compte, ouvertures: r.ouvertures, messages: {}, messages_defaut: {}, message_pole_defaut: r.message_pole_defaut, poles: (r.poles || []).filter(function (p) { return sess.poles.indexOf(p.nom) >= 0; }), mots: r.mots || [],
+  const benev = sess.poles.indexOf('Bénévoles') >= 0;   // v3.101
+  const restreinte = { ok: true, restreint: true, compte: r.compte, ouvertures: r.ouvertures, messages: {}, messages_defaut: {}, message_pole_defaut: r.message_pole_defaut, poles: (r.poles || []).filter(function (p) { return sess.poles.indexOf(p.nom) >= 0; }), mots: r.mots || [],
     textes: [], dates: {}, liens: {}, listes: {}, contrat: { obligatoire: true }, dossier_final: { code_partage: true }, emails: {}, donnees: { texte: '', defaut: '' }, admin_defini: false };
+  if (benev) {
+    restreinte.benevoles = true;
+    restreinte.textes = (r.textes || []).filter(function (t) { return /^benevole_/.test(t.cle); });
+    restreinte.listes = { doree: r.listes.doree, noire: r.listes.noire };
+    restreinte.emails = { email_benevoles: r.emails.email_benevoles };
+    restreinte.liens = { lien_whatsapp_benevoles: r.liens.lien_whatsapp_benevoles };
+    restreinte.messages = { benevoles: (r.messages || {}).benevoles };
+    restreinte.messages_defaut = { benevoles: (r.messages_defaut || {}).benevoles };
+  }
+  return restreinte;
 }
 
 // =====================================================================
@@ -610,8 +633,8 @@ function equipe_(data) {
   if (op === 'send_email') return eqVerrouilleSouple_(function (verrou) { return eqEnvoyer_(clean_(data.id), data.edit, clean_(data.envoi_id), verrou); });
  if (op === 'send_libre') return eqVerrouille_(function () { return eqEnvoyerLibre_(clean_(data.id), data.objet, data.corps, Number(data.groupe) || 0); });
   if (op === 'reglages_lire') return eqReglagesPour_(sess);
-  if (op === 'reglages_ecrire') return eqVerrouille_(function () { const r = eqAvecRelance_(eqReglagesEcrire_(data.valeurs)); if (r && r.ok) r.ouvertures_raisons = eqRaisonsGlobales_(); return r; });
-  if (op === 'pole_ecrire') return eqVerrouille_(function () { const r = eqAvecRelance_(eqEcrirePole_(clean_(data.nom), data.champs)); if (r && r.ok) r.pole_raison = eqRaisonPoleNom_(clean_(data.nom)); return r; });
+  if (op === 'reglages_ecrire') return eqPourSess_(sess, eqVerrouille_(function () { const r = eqAvecRelance_(eqReglagesEcrire_(data.valeurs)); if (r && r.ok) r.ouvertures_raisons = eqRaisonsGlobales_(); return r; }));
+  if (op === 'pole_ecrire') return eqPourSess_(sess, eqVerrouille_(function () { const r = eqAvecRelance_(eqEcrirePole_(clean_(data.nom), data.champs)); if (r && r.ok) r.pole_raison = eqRaisonPoleNom_(clean_(data.nom)); return r; }));
   if (op === 'email_reessayer') return eqVerrouille_(function () { return eqReessayerEmail_(clean_(data.id)); });
   if (op === 'valeurs_validees_apercu') return eqValeursValideesApercu_();
   if (op === 'volants_apercu') return eqVolantsApercu_();
@@ -620,7 +643,7 @@ function equipe_(data) {
   if (op === 'email_exemple') return eqEmailExemple_(clean_(data.pole), clean_(data.cle));
   if (op === 'email_test_moi') return eqEmailTestMoi_(clean_(data.pole), clean_(data.cle), clean_(data.vers));
   if (op === 'formulaires_verifier') return eqFormulairesVerifier_(clean_(data.pole));
-  if (op === 'texte_ecrire') return eqVerrouille_(function () { return data.pole ? eqEcrireTextePole_(clean_(data.pole), clean_(data.cle), data.objet, data.corps, !!data.remettre) : eqEcrireTexte_(clean_(data.cle), data.objet, data.corps, !!data.remettre); });
+  if (op === 'texte_ecrire') return eqPourSess_(sess, eqVerrouille_(function () { return data.pole ? eqEcrireTextePole_(clean_(data.pole), clean_(data.cle), data.objet, data.corps, !!data.remettre) : eqEcrireTexte_(clean_(data.cle), data.objet, data.corps, !!data.remettre); }));
   if (op === 'donnees_ecrire') return eqVerrouille_(function () { return eqEcrireDonnees_(data.texte); });
   if (op === 'contrat_personne_televerser') return eqVerrouille_(function () { return eqContratPersonneTeleverser_(clean_(data.id), data.nom, data.contenu); });
   if (op === 'contrat_personne_retirer') return eqVerrouille_(function () { return eqContratPersonneRetirer_(clean_(data.id)); });
