@@ -995,7 +995,7 @@ function eqEmailPret_(id) {
   if ((cle === 'acceptee' || cle === 'benevole_acceptee') && ligne && !/@example\.org$/i.test(String(ligne['Email'] || ''))) {
     const ct = lireContratPersonne_(id);
     if (ct) pieceJointe = ct.nom;
-    else if (contratObligatoire_()) bloque = "Le contrat de cette personne n'est pas encore ajouté. Ajoute-le dans la carte « Contrat à envoyer », puis envoie l'email.";
+    else if (cle === 'acceptee' && contratObligatoire_()) bloque = "Le contrat de cette personne n'est pas encore ajouté. Ajoute-le dans la carte « Contrat à envoyer », puis envoie l'email.";   // v3.99 : les bénévoles sont validés avant que leur contrat soit prêt, rien ne bloque
   }
   return {
     cle: cle, libelle: EQ_LIBELLES_EMAIL[cle] || cle, objet: email.options.subject,

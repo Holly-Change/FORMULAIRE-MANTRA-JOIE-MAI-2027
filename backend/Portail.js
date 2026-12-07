@@ -808,7 +808,7 @@ function preparerContratJoint_(cle, ligne, email) {
   if (cle !== 'acceptee' && cle !== 'benevole_acceptee') return '';   // l'email d'acceptation des bénévoles a sa propre clé
   if (/@example\.org$/i.test(String(ligne['Email'] || ''))) return '';
   const c = lireContratPersonne_(ligne['id']);
-  if (!c) return contratObligatoire_() ? "Le contrat de cette personne n'est pas encore ajouté. Ajoute-le sur sa fiche (carte « Contrat à envoyer »), puis envoie l'email." : '';
+  if (!c) return (cle === 'acceptee' && contratObligatoire_()) ? "Le contrat de cette personne n'est pas encore ajouté. Ajoute-le sur sa fiche (carte « Contrat à envoyer »), puis envoie l'email." : '';
   try { email.options.attachments = [DriveApp.getFileById(c.fichierId).getBlob()]; }
   catch (err) { return 'Le contrat de cette personne est introuvable dans le Drive. Ajoute-le à nouveau sur sa fiche.'; }
   return '';
