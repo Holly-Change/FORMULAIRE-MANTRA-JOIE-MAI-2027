@@ -33,7 +33,8 @@ function eqMotDePasse_() {
 let EQ_AUTEUR = '';
 const EQ_OPS_ADMIN = ['expediteur_lire', 'expediteur_ecrire', 'expediteur_tester', 'options_lire', 'options_ecrire', 'licence_lire', 'licence_ecrire', 'edition_creer', 'edition_statut', 'admin_lire', 'admin_ecrire', 'nouvelle_edition_apercu', 'nouvelle_edition', 'sauvegardes_lire', 'sauvegarde_faire', 'sauvegarde_detail', 'sauvegarde_restaurer', 'sauvegarde_supprimer', 'sauvegarde_auto', 'iban_lire', 'comptes_lire', 'compte_creer', 'compte_modifier', 'compte_reinitialiser', 'compte_supprimer', 'compte_inviter', 'profil_supprimer', 'corbeille_lire', 'profil_restaurer'];   // ces opérations ont leur propre mot de passe (administrateur)
 const EQ_ROLES = ['maitre', 'referente'];
-function eqPolesAssignables_() { return CATEGORIES.concat(['Bénévoles']); }
+const EQ_POLE_PLANNING_BEN = 'Planning bénévoles';   // v3.103 : sous-référente d'une équipe de bénévoles (planning de ses équipes seulement)
+function eqPolesAssignables_() { return CATEGORIES.concat(['Bénévoles', EQ_POLE_PLANNING_BEN]); }
 function eqComptesLire_() {
   try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('comptes') || '[]'); } catch (err) { return []; }
 }
@@ -53,8 +54,8 @@ function eqCodeAleatoire_() {
   return code;
 }
 function eqCompteAdminHash_() { return PropertiesService.getScriptProperties().getProperty('admin_hash') || ''; }
-function eqCompteVue_(c) { return { id: c.id, nom: c.nom, role: c.role, poles: c.role === 'maitre' ? [] : (c.poles || []), doit_changer: !!c.doit_changer }; }
-function eqComptePublic_(sess) { return { nom: sess.nom, role: sess.role, poles: sess.poles, doit_changer: !!sess.doit_changer }; }
+function eqCompteVue_(c) { return { id: c.id, nom: c.nom, role: c.role, poles: c.role === 'maitre' ? [] : (c.poles || []), equipes: c.role === 'maitre' ? [] : (c.equipes || []), doit_changer: !!c.doit_changer }; }
+function eqComptePublic_(sess) { return { nom: sess.nom, role: sess.role, poles: sess.poles, equipes: sess.equipes || [], doit_changer: !!sess.doit_changer }; }
 
 // La session d'un jeton : le compte (relu à chaque fois, donc un changement de droits ou de code agit tout de suite), ou null.
 function eqSessionLire_(jeton) {
@@ -141,10 +142,10 @@ function eqMonCodeChanger_(sess, jeton, ancien, nouveau) {
 
 // ---- Gestion des comptes (administrateur seulement)
 function eqComptesAdminLire_() {
-  return { ok: true, comptes: eqComptesLire_().map(function (c) { return Object.assign(eqCompteVue_(c), { cree: c.cree || '', email: c.email || '', invite_le: c.invite_le || '' }); }), poles_possibles: eqPolesAssignables_(), mot_de_passe_commun: !!eqMotDePasse_() };
+  return { ok: true, comptes: eqComptesLire_().map(function (c) { return Object.assign(eqCompteVue_(c), { cree: c.cree || '', email: c.email || '', invite_le: c.invite_le || '' }); }), poles_possibles: eqPolesAssignables_(), equipes_possibles: bplanEquipes_(), mot_de_passe_commun: !!eqMotDePasse_() };
 }
 function eqCompteEmailOk_(m) { const v = String(m || '').trim(); return v === '' || (v.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)); }
-function eqComptesValider_(nom, role, poles, email) {
+function eqComptesValider_(nom, role, poles, email, equipes) {
   if (!eqCompteEmailOk_(email)) return { ok: false, error: 'Cette adresse email ne semble pas valide.' };
   const n = String(nom || '').replace(/\s+/g, ' ').trim();
   if (!n || n.length > 40) return { ok: false, error: 'Le nom du compte est obligatoire (40 caractères au maximum).' };
@@ -154,10 +155,16 @@ function eqComptesValider_(nom, role, poles, email) {
     p = (Array.isArray(poles) ? poles : []).map(String).filter(function (x, k, a) { return eqPolesAssignables_().indexOf(x) >= 0 && a.indexOf(x) === k; });
     if (!p.length) return { ok: false, error: 'Choisis au moins un pôle pour une référente.' };
   }
-  return { ok: true, nom: n, role: role, poles: p, email: String(email || '').trim() };
+  // v3.103 : « Planning bénévoles » = sous-référente, limitée à ses équipes (sans équipe cochée, elle ne verrait rien : on le demande)
+  let eq = [];
+  if (role === 'referente' && p.indexOf(EQ_POLE_PLANNING_BEN) >= 0 && p.indexOf('Bénévoles') < 0) {
+    eq = (Array.isArray(equipes) ? equipes : []).map(function (x) { return String(x).trim().slice(0, 80); }).filter(function (x, k, a) { return x && a.indexOf(x) === k; }).slice(0, 12);
+    if (!eq.length) return { ok: false, error: 'Choisis au moins une équipe pour une sous-référente du planning des bénévoles.' };
+  }
+  return { ok: true, nom: n, role: role, poles: p, email: String(email || '').trim(), equipes: eq };
 }
-function eqCompteCreer_(nom, role, poles, email) {
-  const v = eqComptesValider_(nom, role, poles, email);
+function eqCompteCreer_(nom, role, poles, email, equipes) {
+  const v = eqComptesValider_(nom, role, poles, email, equipes);
   if (!v.ok) return v;
   if (v.role !== 'maitre' && !optionActive_('connexion_pole')) return { ok: false, error: 'La connexion par pôle n’est pas activée pour ce Portail (option premium).' };
   const comptes = eqComptesLire_();
@@ -167,20 +174,20 @@ function eqCompteCreer_(nom, role, poles, email) {
   let code = eqCodeAleatoire_();
   while (!eqCodeLibre_(code, '')) code = eqCodeAleatoire_();
   const sel = Utilities.getUuid();
-  const compte = { id: id, nom: v.nom, role: v.role, poles: v.poles, email: v.email, sel: sel, hash: eqCompteHash_(code, sel), doit_changer: true, cree: Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm') };
+  const compte = { id: id, nom: v.nom, role: v.role, poles: v.poles, equipes: v.equipes, email: v.email, sel: sel, hash: eqCompteHash_(code, sel), doit_changer: true, cree: Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm') };
   comptes.push(compte);
   eqComptesEcrire_(comptes);
   eqJournalReglage_('Administrateur', 'Compte créé', '', v.nom + ' (' + (v.role === 'maitre' ? 'organisatrice principale' : 'référente : ' + v.poles.join(', ')) + ')');
   return Object.assign(eqComptesAdminLire_(), { code_initial: code, compte_id: id });
 }
-function eqCompteModifier_(id, nom, role, poles, email) {
+function eqCompteModifier_(id, nom, role, poles, email, equipes) {
   const comptes = eqComptesLire_();
   const i = comptes.map(function (c) { return c.id; }).indexOf(id);
   if (i < 0) return { ok: false, error: 'Compte introuvable.' };
-  const v = eqComptesValider_(nom, role, poles, email);
+  const v = eqComptesValider_(nom, role, poles, email, equipes);
   if (!v.ok) return v;
   const avant = comptes[i].nom + ' (' + comptes[i].role + ' : ' + (comptes[i].poles || []).join(', ') + ')';
-  comptes[i].nom = v.nom; comptes[i].role = v.role; comptes[i].poles = v.poles; comptes[i].email = v.email;
+  comptes[i].nom = v.nom; comptes[i].role = v.role; comptes[i].poles = v.poles; comptes[i].equipes = v.equipes; comptes[i].email = v.email;
   eqComptesEcrire_(comptes);
   eqJournalReglage_('Administrateur', 'Compte modifié', avant, v.nom + ' (' + v.role + ' : ' + v.poles.join(', ') + ')');
   return eqComptesAdminLire_();
@@ -430,6 +437,8 @@ function eqPermission_(sess, op, data) {
   if (op === 'reglages_ecrire' && sess.poles.indexOf('Bénévoles') >= 0 && data.valeurs && typeof data.valeurs === 'object' && Object.keys(data.valeurs).length && Object.keys(data.valeurs).every(function (k) { return EQ_REGLAGES_REFERENTE_BENEV.indexOf(k) >= 0; })) return null;
   if (op === 'texte_ecrire' && !data.pole && /^benevole_/.test(clean_(data.cle)) && sess.poles.indexOf('Bénévoles') >= 0) return null;
   if (['stats_detail', 'reglages_ecrire', 'donnees_ecrire', 'valeurs_validees_apercu', 'valeurs_validees_appliquer', 'volants_apercu', 'volants_copier'].indexOf(op) >= 0) return interdit('Cette partie est réservée aux organisatrices principales.');
+  if (EQ_OPS_SOUSREF.indexOf(op) >= 0) return sess.poles.indexOf('Bénévoles') >= 0 ? null : interdit('Seule la référente des bénévoles gère ses sous-référentes.');
+  if (EQ_OPS_BPLAN.indexOf(op) >= 0) return (sess.poles.indexOf('Bénévoles') >= 0 || sess.poles.indexOf(EQ_POLE_PLANNING_BEN) >= 0) ? null : interdit('Le planning des bénévoles est réservé à la référente des bénévoles, aux sous-référentes d’équipe et aux organisatrices principales.');
   if (op === 'pole_ecrire') return eqPeutPole_(sess, clean_(data.nom)) && CATEGORIES.indexOf(clean_(data.nom)) >= 0 ? null : interdit('Tu ne peux modifier que les réglages de ton pôle.');
   if (op === 'email_exemple' || op === 'email_test_moi' || op === 'formulaires_verifier') return CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux voir que les formulaires de ton pôle.');
   if (op === 'texte_ecrire') return data.pole && CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux modifier que les textes de ton pôle.');
@@ -501,6 +510,230 @@ function eqReglagesPour_(sess) {
     restreinte.messages_defaut = { benevoles: (r.messages_defaut || {}).benevoles };
   }
   return restreinte;
+}
+
+// =====================================================================
+// v3.103 : PLANNING DES BÉNÉVOLES (repris du modèle Lez'Arts m2.6) : créneaux par équipe, affectation, un email par bénévole avec son agenda (.ics).
+// La référente des bénévoles et les organisatrices principales voient toutes les équipes ; une sous-référente (pôle « Planning bénévoles ») ne voit que ses équipes.
+// =====================================================================
+let EQ_EQUIPES = null;   // null = toutes les équipes ; sinon la liste des équipes de la sous-référente connectée
+const BPLAN_ONGLET = 'Créneaux bénévoles';
+const BPLAN_ENTETES = ['id', 'Jour', 'Début', 'Fin', 'Équipe', 'Lieu', 'Places', 'Bénévoles', 'Chantier', 'Notes'];
+const BPLAN_ENVOIS = 'Plannings envoyés';
+const BPLAN_ENVOIS_ENTETES = ['id', 'Bénévole', 'Envoyé le', 'Empreinte'];
+const EQ_OPS_BPLAN = ['bplan_lire', 'bplan_creneau_ecrire', 'bplan_creneau_supprimer', 'bplan_affecter', 'bplan_envoyer'];
+function bplanFeuille_() { return creerOnglet_(classeur_(), BPLAN_ONGLET, BPLAN_ENTETES, []); }
+function bplanHeure_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Europe/Paris', 'HH:mm');
+  const m = /^(\d{1,2})(?:[:h](\d{2})?)?$/.exec(String(v || '').trim().toLowerCase());
+  if (!m || +m[1] > 23 || +(m[2] || 0) > 59) return '';
+  return ('0' + m[1]).slice(-2) + ':' + (m[2] || '00');
+}
+function bplanJour_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Europe/Paris', 'yyyy-MM-dd');
+  const s = String(v || '').trim(), m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+  return m ? m[3] + '-' + m[2] + '-' + m[1] : (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '');
+}
+function bplanCreneaux_() {
+  const f = classeur_().getSheetByName(BPLAN_ONGLET);
+  if (!f || f.getLastRow() < 2) return [];
+  return f.getRange(2, 1, f.getLastRow() - 1, BPLAN_ENTETES.length).getValues().map(function (l, i) {
+    return { id: String(l[0]), jour: bplanJour_(l[1]), debut: bplanHeure_(l[2]), fin: bplanHeure_(l[3]), equipe: String(l[4] || ''), lieu: String(l[5] || ''),
+      places: Math.max(0, parseInt(l[6], 10) || 0), benevoles: String(l[7] || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean),
+      chantier: String(l[8] || '').trim().toUpperCase() === 'OUI', notes: String(l[9] || ''), _ligne: i + 2 };
+  }).filter(function (c) { return c.id && c.jour; }).sort(function (a, b) { return (a.jour + a.debut + a.equipe).localeCompare(b.jour + b.debut + b.equipe); });
+}
+// Les bénévoles retenus (Accepté ou Confirmé), avec leurs jours de disponibilité (jj/mm) et leurs équipes.
+function bplanBenevoles_() {
+  const suivi = {};
+  eqSuiviLignes_().forEach(function (s) { if (s['Pôle'] === POLE_BENEVOLE) suivi[String(s.id)] = s; });
+  return eqLireOnglet_('Bénévoles').map(function (o) {
+    const id = String(o.submission_id), s = suivi[id];
+    if (!s || ['Accepté', 'Confirmé'].indexOf(String(s['Sélection'])) < 0) return null;
+    return { id: id, prenom: String(o.first_name || s['Prénom'] || ''), nom: String(o.last_name || s['Nom'] || ''), email: String(o.email || s['Email'] || ''),
+      equipes: [o.volunteer_final_team, o.volunteer_team_1, o.volunteer_team_2].map(function (t) { return String(t || ''); }).filter(function (t, i, a) { return t && a.indexOf(t) === i; }),
+      pole_definitif: String(o.volunteer_final_team || ''), jours: eqJoursDispo_(o.volunteer_dates) };
+  }).filter(Boolean).sort(function (a, b) { return (a.prenom + a.nom).localeCompare(b.prenom + b.nom); });
+}
+// Les équipes : celles que les bénévoles ont choisies (pôles 1 et 2, pôle définitif) et celles déjà utilisées dans un créneau.
+function bplanEquipes_() {
+  const vues = {};
+  eqLireOnglet_('Bénévoles').forEach(function (o) { [o.volunteer_final_team, o.volunteer_team_1, o.volunteer_team_2].forEach(function (t) { t = String(t || '').trim(); if (t) vues[t] = true; }); });
+  bplanCreneaux_().forEach(function (c) { if (c.equipe) vues[c.equipe] = true; });
+  return Object.keys(vues).sort(function (a, b) { return a.localeCompare(b); });
+}
+function bplanEnvois_() {
+  const f = classeur_().getSheetByName(BPLAN_ENVOIS), sortie = {};
+  if (!f || f.getLastRow() < 2) return sortie;
+  f.getRange(2, 1, f.getLastRow() - 1, 4).getValues().forEach(function (l, i) { if (l[0]) sortie[String(l[0])] = { date: String(l[2] || ''), empreinte: String(l[3] || ''), ligne: i + 2 }; });
+  return sortie;
+}
+// Les créneaux d'un bénévole, triés, et l'empreinte qui dit si son planning a changé depuis le dernier envoi.
+function bplanDe_(id, creneaux) {
+  const siens = (creneaux || bplanCreneaux_()).filter(function (c) { return c.benevoles.indexOf(String(id)) >= 0; });
+  const empreinte = siens.map(function (c) { return [c.id, c.jour, c.debut, c.fin, c.equipe, c.lieu].join('|'); }).join(';');
+  return { creneaux: siens, empreinte: empreinte };
+}
+function bplanDansMesEquipes_(equipe) { return EQ_EQUIPES === null || EQ_EQUIPES.indexOf(String(equipe)) >= 0; }
+function bplanVue_() {
+  const restreint = EQ_EQUIPES !== null;   // une sous-référente ne voit que les créneaux de ses équipes, et pas les emails des bénévoles
+  const creneaux = bplanCreneaux_().filter(function (c) { return bplanDansMesEquipes_(c.equipe); }), benevoles = bplanBenevoles_(), envois = bplanEnvois_();
+  if (restreint) benevoles.forEach(function (b) { delete b.email; });
+  const etat = {};
+  benevoles.forEach(function (b) {
+    const d = bplanDe_(b.id, bplanCreneaux_()), e = envois[b.id];
+    b.nb = d.creneaux.length;
+    etat[b.id] = !d.creneaux.length ? 'aucun' : (!e ? 'a_envoyer' : (e.empreinte === d.empreinte ? 'envoye' : 'change'));
+    b.envoi = etat[b.id]; b.envoye_le = e ? e.date : '';
+  });
+  let r = {}; try { r = lireReglages_(); } catch (err) { r = {}; }
+  return { ok: true, creneaux: creneaux.map(function (c) { const x = Object.assign({}, c); delete x._ligne; return x; }), benevoles: benevoles, equipes: bplanEquipes_().filter(bplanDansMesEquipes_), restreint: restreint,
+    jours: volJoursFestival_(), chantier: [], contact: String(r.email_benevoles || ''), edition: String(r.edition || FESTIVAL),
+    a_envoyer: restreint ? 0 : Object.keys(etat).filter(function (k) { return etat[k] === 'a_envoyer' || etat[k] === 'change'; }).length, quota: quotaEmails_() };
+}
+function bplanCreneauEcrire_(d) {
+  const jour = bplanJour_(d.jour), debut = bplanHeure_(d.debut), fin = bplanHeure_(d.fin);
+  if (!jour) return { ok: false, error: 'Choisis le jour du créneau.' };
+  if (!debut || !fin) return { ok: false, error: 'Indique l’heure de début et de fin (par exemple 10:00 et 14:00).' };
+  const equipe = clean_(d.equipe).slice(0, 80);
+  if (!equipe) return { ok: false, error: 'Choisis l’équipe du créneau.' };
+  if (!bplanDansMesEquipes_(equipe)) return { ok: false, error: 'Tu ne peux modifier que les créneaux de ton équipe.' };
+  const places = parseInt(d.places, 10);
+  if (!(places >= 1 && places <= 200)) return { ok: false, error: 'Le nombre de places doit aller de 1 à 200.' };
+  const f = bplanFeuille_(), existants = bplanCreneaux_();
+  const id = clean_(d.id) || ('cr-' + Utilities.getUuid().slice(0, 8));
+  const avant = existants.filter(function (c) { return c.id === id; })[0];
+  if (avant && !bplanDansMesEquipes_(avant.equipe)) return { ok: false, error: 'Tu ne peux modifier que les créneaux de ton équipe.' };
+  if (avant && avant.benevoles.length > places) return { ok: false, error: 'Il y a déjà ' + avant.benevoles.length + ' bénévoles sur ce créneau : retire-en avant de baisser le nombre de places.' };
+  const chantier = d.chantier === true || String(d.chantier).toUpperCase() === 'OUI' || false;
+  const ligne = [id, jour, debut, fin, equipe, clean_(d.lieu).slice(0, 120), places, avant ? avant.benevoles.join(', ') : '', chantier ? 'OUI' : 'NON', clean_(d.notes).slice(0, 400)];
+  if (avant) f.getRange(avant._ligne, 1, 1, BPLAN_ENTETES.length).setNumberFormat('@').setValues([ligne.map(String)]);
+  else f.getRange(f.getLastRow() + 1, 1, 1, BPLAN_ENTETES.length).setNumberFormat('@').setValues([ligne.map(String)]);
+  eqJournalReglage_('Équipe', 'Planning bénévoles', avant ? 'créneau modifié' : 'créneau ajouté', equipe + ' ' + jour + ' ' + debut + '-' + fin);
+  return Object.assign(bplanVue_(), { id: id });
+}
+function bplanCreneauSupprimer_(id) {
+  const c = bplanCreneaux_().filter(function (x) { return x.id === String(id); })[0];
+  if (!c || !bplanDansMesEquipes_(c.equipe)) return { ok: false, error: 'Créneau introuvable.' };
+  bplanFeuille_().deleteRow(c._ligne);
+  eqJournalReglage_('Équipe', 'Planning bénévoles', 'créneau supprimé', c.equipe + ' ' + c.jour + ' ' + c.debut + '-' + c.fin + (c.benevoles.length ? ' (' + c.benevoles.length + ' bénévole(s) retiré(s))' : ''));
+  return bplanVue_();
+}
+// Ajouter ou retirer quelqu'un. Pas disponible ce jour-là, ou déjà pris à la même heure : on prévient, et on n'ajoute qu'avec « confirmer ».
+function bplanAffecter_(d) {
+  const creneaux = bplanCreneaux_(), c = creneaux.filter(function (x) { return x.id === clean_(d.creneau); })[0];
+  if (!c || !bplanDansMesEquipes_(c.equipe)) return { ok: false, error: 'Créneau introuvable.' };
+  const id = clean_(d.benevole), b = bplanBenevoles_().filter(function (x) { return x.id === id; })[0];
+  if (!b) return { ok: false, error: 'Bénévole introuvable ou pas encore accepté.' };
+  let liste = c.benevoles.slice();
+  if (d.retirer === true) liste = liste.filter(function (x) { return x !== id; });
+  else {
+    if (liste.indexOf(id) >= 0) return { ok: false, error: b.prenom + ' est déjà sur ce créneau.' };
+    if (liste.length >= c.places) return { ok: false, complet: true, error: 'Ce créneau est complet (' + c.places + ' places). Ajoute une place d’abord.' };
+    const avertissements = [];
+    const jj = c.jour.slice(8, 10) + '/' + c.jour.slice(5, 7);
+    if (b.jours.length && b.jours.indexOf(jj) < 0) avertissements.push(b.prenom + ' n’a pas dit être disponible le ' + jj + '.');
+    const chevauche = creneaux.filter(function (x) { return x.id !== c.id && x.jour === c.jour && x.benevoles.indexOf(id) >= 0 && x.debut < (c.fin > c.debut ? c.fin : '24:00') && c.debut < (x.fin > x.debut ? x.fin : '24:00'); })[0];
+    if (chevauche) avertissements.push(b.prenom + ' est déjà sur le créneau ' + chevauche.equipe + ' de ' + chevauche.debut + ' à ' + chevauche.fin + '.');
+    if (avertissements.length && d.confirmer !== true) return { ok: false, a_confirmer: true, avertissements: avertissements, error: avertissements.join(' ') };
+    liste.push(id);
+  }
+  bplanFeuille_().getRange(c._ligne, 8).setNumberFormat('@').setValue(liste.join(', '));
+  return bplanVue_();
+}
+// ---- L'agenda : un fichier .ics avec un rappel une heure avant chaque créneau (le téléphone rappelle, pas besoin d'emails de rappel).
+function bplanIcsTexte_(t) { return String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function bplanIcsPlier_(ligne) {   // lignes de 75 caractères au plus (règle du format)
+  const sortie = []; let reste = ligne;
+  while (reste.length > 74) { sortie.push(reste.slice(0, 74)); reste = ' ' + reste.slice(74); }
+  sortie.push(reste);
+  return sortie.join('\r\n');
+}
+function bplanIcs_(creneaux, prenom, contact) {
+  let r = {}; try { r = lireReglages_(); } catch (err) { r = {}; }
+  const nomFestival = String(r.edition || FESTIVAL);
+  const stamp = Utilities.formatDate(new Date(), 'UTC', "yyyyMMdd'T'HHmmss'Z'");
+  const l = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Portail Festival//Planning benevoles//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + bplanIcsTexte_(nomFestival + ' · bénévole')];
+  creneaux.forEach(function (c) {
+    const d = c.jour.replace(/-/g, ''), deb = c.debut.replace(':', '') + '00';
+    let finJour = d;
+    if (c.fin <= c.debut) { const x = new Date(c.jour + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); finJour = x.toISOString().slice(0, 10).replace(/-/g, ''); }   // créneau de nuit
+    l.push('BEGIN:VEVENT', 'UID:' + c.id + '-' + String(prenom || '').replace(/[^A-Za-z0-9]/g, '').toLowerCase() + '@portail-festival', 'DTSTAMP:' + stamp,
+      'DTSTART:' + d + 'T' + deb, 'DTEND:' + finJour + 'T' + c.fin.replace(':', '') + '00',
+      'SUMMARY:' + bplanIcsTexte_((c.chantier ? 'Chantier · ' : 'Bénévole · ') + c.equipe + ' · ' + nomFestival),
+      'LOCATION:' + bplanIcsTexte_(c.lieu || nomFestival),
+      'DESCRIPTION:' + bplanIcsTexte_((c.lieu ? 'Rendez-vous : ' + c.lieu + ', 15 minutes avant.\n' : '') + (c.notes ? c.notes + '\n' : '') + (contact ? 'Un souci ? ' + contact : '')),
+      'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:' + bplanIcsTexte_('Dans une heure : ' + c.equipe), 'END:VALARM', 'END:VEVENT');
+  });
+  l.push('END:VCALENDAR');
+  return l.map(bplanIcsPlier_).join('\r\n') + '\r\n';
+}
+function bplanJourLong_(iso) {
+  const j = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], m = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const d = new Date(iso + 'T12:00:00Z');
+  return j[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + m[d.getUTCMonth()];
+}
+function bplanHeureFr_(h) { return String(h || '').replace(/^0(\d)/, '$1').replace(':00', 'h').replace(':', 'h'); }
+// Le texte d'un planning, pour l'email (une ligne par créneau).
+function bplanTexte_(creneaux) {
+  return creneaux.map(function (c) { return '• ' + bplanJourLong_(c.jour).replace(/^./, function (x) { return x.toUpperCase(); }) + ', ' + bplanHeureFr_(c.debut) + ' à ' + bplanHeureFr_(c.fin) + ' : ' + c.equipe + (c.chantier ? ' (chantier)' : '') + (c.lieu ? ', rendez-vous ' + c.lieu : ''); }).join('\n');
+}
+// Un email par bénévole : la liste de ses créneaux, son lien personnel, et le fichier agenda joint.
+// Par défaut, seulement ceux dont le planning est nouveau ou a changé ; « tous » renvoie à tout le monde. On s'arrête avant la limite d'emails de Google.
+function bplanEnvoyer_(d) {
+  if (EQ_EQUIPES !== null) return { ok: false, error: 'L’envoi des plannings est réservé à la référente des bénévoles et aux organisatrices principales.' };
+  const vue = bplanVue_(), creneaux = bplanCreneaux_(), envois = bplanEnvois_();
+  const modele = lireTextes_()['benevole_planning'] || { objet: TEXTES_DEFAUT.filter(function (t) { return t[0] === 'benevole_planning'; })[0][1], corps: TEXTES_DEFAUT.filter(function (t) { return t[0] === 'benevole_planning'; })[0][2] };
+  const cibles = vue.benevoles.filter(function (b) { return Array.isArray(d.ids) && d.ids.length ? d.ids.indexOf(b.id) >= 0 && b.nb > 0 : (d.tous === true ? b.nb > 0 : (b.envoi === 'a_envoyer' || b.envoi === 'change')); });
+  let r = {}; try { r = lireReglages_(); } catch (err) { r = {}; }
+  const f = creerOnglet_(classeur_(), BPLAN_ENVOIS, BPLAN_ENVOIS_ENTETES, []);
+  let envoyes = 0, erreurs = 0, restants = 0;
+  const details = [];
+  cibles.forEach(function (b) {
+    if (MailApp.getRemainingDailyQuota() < 3) { restants++; return; }
+    const ligne = trouverSuivi_(b.id);
+    if (!ligne) { erreurs++; details.push(b.prenom + ' : pas de ligne de suivi.'); return; }
+    const sien = bplanDe_(b.id, creneaux);
+    const vars = { prenom: b.prenom, edition: String(r.edition || FESTIVAL), planning: bplanTexte_(sien.creneaux), contact_benevoles: String(r.email_benevoles || ''), lien_whatsapp: String(r.lien_whatsapp_benevoles || '') };
+    const objet = remplirTexte_(modele.objet, vars, false, false).texte, corps = remplirTexte_(modele.corps, vars, false, false).texte;
+    const ics = Utilities.newBlob(bplanIcs_(sien.creneaux, b.prenom, vars.contact_benevoles), 'text/calendar', 'mon-planning-benevole.ics');
+    const res = envoyerLibre_(ligne, objet, corps, ics, 'Planning bénévoles');
+    if (res.statut !== 'Envoyé') { erreurs++; details.push(b.prenom + ' : ' + res.detail); return; }
+    envoyes++;
+    const quand = Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm');
+    const e = envois[b.id];
+    const valeurs = [[b.id, (b.prenom + ' ' + b.nom).trim(), quand, sien.empreinte]];
+    if (e) f.getRange(e.ligne, 1, 1, 4).setNumberFormat('@').setValues(valeurs);
+    else { f.getRange(f.getLastRow() + 1, 1, 1, 4).setNumberFormat('@').setValues(valeurs); envois[b.id] = { ligne: f.getLastRow() }; }
+  });
+  eqJournalReglage_('Équipe', 'Planning bénévoles', 'plannings envoyés', envoyes + ' envoyé(s), ' + erreurs + ' erreur(s), ' + restants + ' restant(s)');
+  return Object.assign(bplanVue_(), { envoyes: envoyes, erreurs: erreurs, restants: restants, details: details.slice(0, 10), mode: String(r.mode_envoi || 'TEST').trim().toUpperCase() === 'REEL' ? 'REEL' : 'TEST' });
+}
+
+// ---- v3.104 : la référente des bénévoles gère elle-même ses sous-référentes (comptes « Planning bénévoles », limités à leurs équipes).
+// Elle ne peut toucher qu'à ces comptes-là : jamais aux autres comptes, ni à leurs pôles.
+const EQ_OPS_SOUSREF = ['sousref_lire', 'sousref_creer', 'sousref_modifier', 'sousref_inviter', 'sousref_reinitialiser', 'sousref_supprimer'];
+function eqEstSousRef_(c) { return !!c && c.role === 'referente' && (c.poles || []).length === 1 && c.poles[0] === EQ_POLE_PLANNING_BEN; }
+function eqSousRefVue_() {
+  return { ok: true, equipes_possibles: bplanEquipes_(), comptes: eqComptesLire_().filter(eqEstSousRef_).map(function (c) { return { id: c.id, nom: c.nom, email: c.email || '', equipes: c.equipes || [], invite_le: c.invite_le || '', doit_changer: !!c.doit_changer }; }) };
+}
+function eqSousRefSuite_(r, id) {
+  if (!r || r.ok === false) return r;
+  const sortie = eqSousRefVue_();
+  if (r.code_initial) { sortie.code_initial = r.code_initial; sortie.compte_id = r.compte_id; }
+  if (r.envoye_a !== undefined) { sortie.envoye_a = r.envoye_a; sortie.reel = r.reel; }
+  return sortie;
+}
+function eqSousRef_(op, data) {
+  if (op === 'sousref_lire') return eqSousRefVue_();
+  if (op === 'sousref_creer') return eqSousRefSuite_(eqCompteCreer_(data.nom, 'referente', [EQ_POLE_PLANNING_BEN], data.email, data.equipes));
+  const id = clean_(data.id), c = eqComptesLire_().filter(function (x) { return x.id === id; })[0];
+  if (!eqEstSousRef_(c)) return { ok: false, error: 'Ce compte n’est pas une sous-référente de ton équipe.' };
+  if (op === 'sousref_modifier') return eqSousRefSuite_(eqCompteModifier_(id, data.nom, 'referente', [EQ_POLE_PLANNING_BEN], data.email, data.equipes));
+  if (op === 'sousref_inviter') return eqSousRefSuite_(eqCompteInviter_(id));
+  if (op === 'sousref_reinitialiser') return eqSousRefSuite_(eqCompteReinitialiser_(id));
+  if (op === 'sousref_supprimer') return eqSousRefSuite_(eqCompteSupprimer_(id));
+  return { ok: false, error: 'Opération inconnue.' };
 }
 
 // =====================================================================
@@ -583,6 +816,7 @@ function equipe_(data) {
   const sess = eqSessionLire_(clean_(data.token));
   if (!sess) return { ok: false, auth: false, error: 'Session expirée. Reconnecte-toi.' };
   EQ_AUTEUR = sess.nom;
+  EQ_EQUIPES = (sess.role === 'maitre' || (sess.poles || []).indexOf('Bénévoles') >= 0) ? null : (sess.equipes || []);
   eqToucherSession_(clean_(data.token));
   // Un code de départ doit d'abord être remplacé par un code personnel.
   if (sess.doit_changer && op !== 'mon_code_changer') return { ok: false, doit_changer: true, compte: eqComptePublic_(sess), error: 'Choisis d\'abord ton code personnel.' };
@@ -593,6 +827,12 @@ function equipe_(data) {
   // Les gardes de lecture seule passent AVANT toutes les opérations qui écrivent (planning, invitations, réglages...).
   if (portailEnPause_() && EQ_OPS_ECRITURE.indexOf(op) >= 0) return { ok: false, pause: true, error: 'Ce Portail est en pause (licence) : il se lit, il ne se modifie plus. Contacte Holly.' };
   if (edition_().statut === 'archivee' && EQ_OPS_ECRITURE.indexOf(op) >= 0) return { ok: false, archivee: true, error: 'Cette édition est archivée : elle se lit, elle ne se modifie plus.' };
+  if (EQ_OPS_SOUSREF.indexOf(op) >= 0) return eqVerrouille_(function () { return eqSousRef_(op, data); });
+  if (op === 'bplan_lire') return bplanVue_();
+  if (op === 'bplan_creneau_ecrire') return eqVerrouille_(function () { return bplanCreneauEcrire_(data); });
+  if (op === 'bplan_creneau_supprimer') return eqVerrouille_(function () { return bplanCreneauSupprimer_(clean_(data.id)); });
+  if (op === 'bplan_affecter') return eqVerrouille_(function () { return bplanAffecter_(data); });
+  if (op === 'bplan_envoyer') return eqVerrouille_(function () { return bplanEnvoyer_(data); });
   if (op === 'planning_lire') return progPlanningVue_();
   if (op === 'lieux_lire') return progLieuxVue_();
   if (op === 'creneau_ecrire') return eqVerrouille_(function () { return progCreneauEcrire_(data); });
@@ -656,8 +896,8 @@ function equipe_(data) {
     if (op === 'sauvegardes_lire') return eqSauvegardesLire_();
     if (op === 'iban_lire') return eqIbanLire_(clean_(data.id));
     if (op === 'comptes_lire') return eqComptesAdminLire_();
-    if (op === 'compte_creer') return eqVerrouille_(function () { return eqCompteCreer_(data.nom, clean_(data.role), data.poles, data.email); });
-    if (op === 'compte_modifier') return eqVerrouille_(function () { return eqCompteModifier_(clean_(data.id), data.nom, clean_(data.role), data.poles, data.email); });
+    if (op === 'compte_creer') return eqVerrouille_(function () { return eqCompteCreer_(data.nom, clean_(data.role), data.poles, data.email, data.equipes); });
+    if (op === 'compte_modifier') return eqVerrouille_(function () { return eqCompteModifier_(clean_(data.id), data.nom, clean_(data.role), data.poles, data.email, data.equipes); });
   if (op === 'compte_inviter') return eqVerrouille_(function () { return eqCompteInviter_(clean_(data.id)); });
     if (op === 'compte_reinitialiser') return eqVerrouille_(function () { return eqCompteReinitialiser_(clean_(data.id)); });
     if (op === 'compte_supprimer') return eqVerrouille_(function () { return eqCompteSupprimer_(clean_(data.id)); });
@@ -1585,11 +1825,11 @@ function eqStatsDetail_(frais) {
 // Chaque changement est écrit dans l'onglet « Journal réglages » (jamais la valeur d'un mot de passe).
 // =====================================================================
 const EQ_ADMIN_SESSION_SECONDES = 1800;   // 30 minutes
-const EQ_TEXTES_ORDRE = ['recue', 'acceptee', 'attente', 'refusee', 'final_recu', 'confirmee', 'benevole_recue', 'benevole_acceptee', 'benevole_attente', 'benevole_refusee'];
+const EQ_TEXTES_ORDRE = ['recue', 'acceptee', 'attente', 'refusee', 'final_recu', 'confirmee', 'benevole_recue', 'benevole_acceptee', 'benevole_attente', 'benevole_refusee', 'benevole_contrat', 'benevole_planning'];
 const EQ_LIBELLES_TEXTES = {
   recue: 'Candidature reçue (automatique)', acceptee: 'Candidature acceptée', attente: "Liste d'attente", refusee: 'Candidature refusée',
   final_recu: 'Dossier final bien reçu (automatique)', confirmee: 'Participation confirmée',
-  benevole_recue: 'Bénévole : bien reçu (automatique)', benevole_acceptee: 'Bénévole : accepté', benevole_attente: "Bénévole : liste d'attente", benevole_refusee: 'Bénévole : refusé'
+  benevole_recue: 'Bénévole : bien reçu (automatique)', benevole_acceptee: 'Bénévole : accepté', benevole_attente: "Bénévole : liste d'attente", benevole_refusee: 'Bénévole : refusé', benevole_contrat: 'Bénévole : contrat à signer (avec le PDF)', benevole_planning: 'Bénévole : son planning (avec l\'agenda)'
 };
 const EQ_REGLAGES_EQUIPE = {
   candidatures_ouvertes: 'oui_non', formulaire_final_ouvert: 'oui_non', benevoles_ouverts: 'oui_non',
@@ -2011,7 +2251,14 @@ function eqContratEnvoyer_(id) {
   const base = String(lireReglages_().lien_formulaire_final || '').trim();
   const benevole = ligne['Pôle'] === POLE_BENEVOLE;
   const lien = benevole ? (base ? lienContratBenevole_(id, base) : '') : ((ligne['Sélection'] === 'Accepté' && base) ? lienFinalPour_(id, base) : '');
-  const nomContrat = benevole ? 'bénévolat' : 'participation';
+  if (benevole) {   // v3.102 : l'email du contrat bénévole est un texte modifiable (Réglages, Bénévoles) ; le PDF est joint, le lien d'envoi du contrat signé est dans ce texte
+    const mail = construireEmail_('benevole_contrat', ligne);
+    if (mail.erreur) return { ok: false, error: mail.erreur };
+    const objetB = String(mail.options.subject || '').replace(/^\[TEST pour [^\]]*\]\s*/, '');
+    const rB = envoyerLibre_(ligne, objetB, mail.options.body, blob);
+    return { ok: rB.statut === 'Envoyé', statut: rB.statut, detail: rB.detail, error: rB.statut === 'Envoyé' ? '' : (rB.detail || 'Envoi impossible.'), emails: eqHistorique_(id) };
+  }
+  const nomContrat = 'participation';
   const corps = 'Bonjour ' + (ligne['Prénom'] || '') + ',\n\nVoici ton contrat de ' + nomContrat + ', en pièce jointe. Lis-le, puis signe-le en le faisant précéder de la mention « Lu et approuvé ».\n' + (lien ? (benevole ? '\nTu pourras nous le renvoyer ici :\n[Envoyer mon contrat signé](' : '\nTu pourras le déposer dans ton dossier :\n[Ouvrir mon dossier](') + lien + ')\n' : '') + '\nÀ bientôt,\nL’équipe ' + (lireReglages_().edition || FESTIVAL);
   const r = envoyerLibre_(ligne, 'Ton contrat de ' + nomContrat, corps, blob);
   return { ok: r.statut === 'Envoyé', statut: r.statut, detail: r.detail, error: r.statut === 'Envoyé' ? '' : (r.detail || 'Envoi impossible.'), emails: eqHistorique_(id) };
@@ -2740,7 +2987,7 @@ function eqLicenceEcrire_(d) {
 }
 // ---------- Éditions : une édition = son Sheet, son dossier Drive, ses réglages et ses inscriptions. Une édition archivée se lit, elle ne s'écrit plus. ----------
 const EQ_STATUTS_EDITION = ['brouillon', 'ouverte', 'fermee', 'archivee'];
-const EQ_OPS_ECRITURE = ['creneau_ecrire', 'creneau_supprimer', 'lieu_ecrire', 'lieu_supprimer', 'info_ecrire', 'info_supprimer', 'contact_ecrire', 'contact_supprimer', 'programme_publier', 'invitations_envoyer', 'status', 'send_email', 'send_libre', 'email_reessayer', 'personne_ajouter', 'creer_suivi', 'pole_ecrire', 'reglages_ecrire', 'texte_ecrire', 'donnees_ecrire', 'contrat_envoyer', 'contrat_personne_retirer', 'contrat_personne_televerser', 'profil_supprimer', 'benevole_pole_definitif', 'intervention_decider', 'benevole_contrat_relancer', 'valeurs_validees_appliquer', 'volants_copier', 'nouvelle_edition', 'sauvegarde_restaurer'];
+const EQ_OPS_ECRITURE = ['sousref_creer', 'sousref_modifier', 'sousref_inviter', 'sousref_reinitialiser', 'sousref_supprimer', 'bplan_creneau_ecrire', 'bplan_creneau_supprimer', 'bplan_affecter', 'bplan_envoyer', 'creneau_ecrire', 'creneau_supprimer', 'lieu_ecrire', 'lieu_supprimer', 'info_ecrire', 'info_supprimer', 'contact_ecrire', 'contact_supprimer', 'programme_publier', 'invitations_envoyer', 'status', 'send_email', 'send_libre', 'email_reessayer', 'personne_ajouter', 'creer_suivi', 'pole_ecrire', 'reglages_ecrire', 'texte_ecrire', 'donnees_ecrire', 'contrat_envoyer', 'contrat_personne_retirer', 'contrat_personne_televerser', 'profil_supprimer', 'benevole_pole_definitif', 'intervention_decider', 'benevole_contrat_relancer', 'valeurs_validees_appliquer', 'volants_copier', 'nouvelle_edition', 'sauvegarde_restaurer'];
 function eqEditionsLire_() {
   return { ok: true, courante: edition_().id, defaut: editionParDefaut_().id, editions: editionsLire_().map(function (x) { return { id: x.id, nom: x.nom, statut: x.statut, creee: x.creee || '' }; }) };
 }
