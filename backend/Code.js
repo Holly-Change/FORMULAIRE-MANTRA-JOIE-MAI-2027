@@ -108,7 +108,7 @@ function clesDeEdition_(props, prefixes) {
   });
 }
 
-const VERSION = 'v3.104-2027';
+const VERSION = 'v3.105-2027';
 
 const CATEGORIES = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 
@@ -880,6 +880,12 @@ function verifierBenevoleReponses_(data, teams) {
   const langues = (Array.isArray(data.languages) ? data.languages : []).map(clean_).filter(Boolean);
   if (!langues.length || langues.some(function (l) { return !dans(VOL_LANGUES, l); })) return non('Indique au moins une langue.');
   let langTxt = langues.join(', ');
+  // v3.105 : niveau d'anglais (bénévoles seulement), écrit dans la même cellule « Langues » : « Anglais (courant) »
+  if (langues.indexOf('Anglais') >= 0) {
+    const niv = clean_(data.english_level);
+    if (['Débutant', 'Intermédiaire', 'Courant'].indexOf(niv) < 0) return non("Indique ton niveau d'anglais.");
+    langTxt = langTxt.replace('Anglais', 'Anglais (' + niv.toLowerCase() + ')');
+  }
   if (langues.indexOf('Autre') >= 0) { const a = clean_(data.languages_other); if (!a) return non('Précise ta ou tes autres langues.'); langTxt = langTxt.replace('Autre', 'Autre : ' + a); }
   const pS = clean_(data.first_aid);
   if (pS !== 'Oui' && pS !== 'Non') return non('Indique si tu as une formation aux premiers secours.');
