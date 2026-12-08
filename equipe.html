@@ -592,6 +592,45 @@ li .ico-btn img { width: 24px; height: 24px; }
 .lignes-perso { display: grid; gap: 8px; margin: 6px 0 10px; }
 .ligne-perso { width: 100%; padding: 9px 12px; border: 2px dashed var(--ligne); border-radius: 12px; font: inherit; background: rgba(255, 255, 255, 0.9); }
 .marque-benevole { margin-left: 8px; font-size: 1.05em; }
+/* m2.6 : planning des bénévoles */
+.bplan-outils { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bplan-jours { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.bplan-jour { min-height: 44px; padding: 0 16px; border-radius: 14px; border: 1.5px solid var(--bplan-bord, #E3E5F2); background: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer; }
+.bplan-jour.actif { background: var(--hc-5f6bd8, #5F6BD8); border-color: transparent; color: #FFFFFF; }
+.bplan-jour.chantier { border-style: dashed; border-color: #F0AE55; background: #FEF5E8; color: #6E4A12; }
+.bplan-jour.chantier.actif { background: #F0AE55; color: #3A2A10; }
+.bplan-colonnes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; align-items: start; }
+.bplan-colonne { display: flex; flex-direction: column; gap: 10px; }
+.bplan-colonne-tete { border-radius: 12px 40px 12px 12px; padding: 14px 16px; color: #FFFFFF; background: linear-gradient(180deg, #8191EC, #636EDC); box-shadow: 0 10px 22px rgba(99, 110, 220, .28); }
+.bplan-colonne.couleur-1 .bplan-colonne-tete { background: linear-gradient(180deg, #EF8577, #F3A58E); box-shadow: 0 10px 22px rgba(239, 133, 119, .3); }
+.bplan-colonne.couleur-2 .bplan-colonne-tete { background: linear-gradient(180deg, #F089AC, #F4A7C0); box-shadow: 0 10px 22px rgba(240, 137, 172, .3); }
+.bplan-colonne.couleur-3 .bplan-colonne-tete { background: linear-gradient(180deg, #4FBFAE, #7DD3C2); box-shadow: 0 10px 22px rgba(79, 191, 174, .3); }
+.bplan-colonne.couleur-4 .bplan-colonne-tete { background: linear-gradient(180deg, #A48CEB, #C3B2F4); box-shadow: 0 10px 22px rgba(164, 140, 235, .3); }
+.bplan-colonne.couleur-5 .bplan-colonne-tete { background: linear-gradient(180deg, #F0AE55, #F6C988); color: #3A2A10; box-shadow: 0 10px 22px rgba(240, 174, 85, .3); }
+.bplan-colonne.couleur-6 .bplan-colonne-tete { background: linear-gradient(180deg, #5BC3DE, #8ED7EA); color: #10313B; box-shadow: 0 10px 22px rgba(91, 195, 222, .3); }
+.bplan-colonne-tete h2 { margin: 0; font-size: 1.25rem; color: inherit; }
+.bplan-compte { margin: 6px 0 0; font-weight: 700; font-size: 1.1rem; }
+.bplan-creneau { border-radius: 14px; padding: 10px 12px; background: #FFFFFF; box-shadow: 0 6px 16px rgba(95, 107, 216, .08); border: 1.5px solid transparent; }
+.bplan-creneau.etat-presque { border-color: #F6C988; background: #FFFAF0; }
+.bplan-creneau.etat-vide { border: 1.5px dashed #F089AC; background: #FFF4F8; }
+.bplan-creneau-tete { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; align-items: center; }
+.bplan-creneau-heure { border: 0; background: none; padding: 4px 0; font: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer; text-decoration: underline dotted; }
+.bplan-etat { font-size: .9rem; font-weight: 600; }
+.etat-ok .bplan-etat { color: #23786C; } .etat-presque .bplan-etat { color: #8A5A0E; } .etat-vide .bplan-etat { color: #A8336A; }
+.bplan-lieu { margin: 2px 0 6px; font-size: .9rem; color: #5A5C7A; }
+.bplan-gens { display: flex; flex-wrap: wrap; gap: 6px; }
+.bplan-chip { display: inline-flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 4px 0 12px; border-radius: 999px; background: #F1F2FA; font-weight: 600; }
+.bplan-chip-x { width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.bplan-ajouter { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px dashed #636EDC; background: #F6F7FC; color: #4A55C4; font: inherit; font-weight: 700; cursor: pointer; }
+.bplan-ajout, .bplan-editeur { margin: 10px 0 16px; }
+.bplan-grille-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.bplan-ajout-liste { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.bplan-ajout-titre { margin: 8px 0 2px; font-weight: 700; } .bplan-ajout-titre.dispo { color: #23786C; } .bplan-ajout-titre.pas-dispo { color: #8A5A0E; }
+.bplan-personne { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; min-height: 48px; padding: 6px 14px; border-radius: 14px; border: 1.5px solid #CDEFE0; background: #F4FBF7; font: inherit; text-align: left; cursor: pointer; }
+.bplan-personne.pas-dispo { border-color: #F6C988; background: #FFF8EE; }
+.bplan-personne-nom { font-weight: 700; } .bplan-personne-info { font-size: .9rem; color: #5A5C7A; }
+.bplan-copie { width: 100%; margin-top: 6px; }
+.bplan-sans { margin-top: 18px; } .bplan-sans-ligne { margin: 4px 0; }
 /* v3.100 : Corbeille (Administration) : une ligne par profil, texte à gauche, bouton Restaurer à droite */
 .corbeille-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,.08); }
 .corbeille-ligne span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
@@ -925,7 +964,9 @@ li .ico-btn img { width: 24px; height: 24px; }
       <div class="sous-menu" id="sous-menu-benevoles" aria-label="Bénévoles par équipe"></div>
       <button type="button" data-vue="inviter" id="menu-inviter" hidden><span class="ico-nav" data-ico="PARTICIPANTS.png"></span>Inviter à nouveau
       </button>
-      <button type="button" data-vue="planning" id="menu-planning" hidden><span class="ico-nav" data-ico="CALENDAR.png"></span>Planning
+      <button type="button" data-vue="planning" id="menu-planning" hidden><span class="ico-nav" data-ico="CALENDAR.png"></span>Planning du festival
+      </button>
+      <button type="button" data-vue="bplanning" id="menu-bplanning" hidden><span class="ico-nav" data-ico="CALENDAR.png"></span>Planning bénévoles
       </button>
       <button type="button" data-vue="lieux" id="menu-lieux" hidden><span class="ico-nav" data-ico="HOME.png"></span>Lieux et infos
       </button>
@@ -1074,6 +1115,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 
     <section id="vue-inviter" hidden></section>
     <section id="vue-planning" hidden></section>
+    <section id="vue-bplanning" hidden></section>
     <section id="vue-lieux" hidden></section>
     <section id="vue-stats" hidden>
       <div class="page">
@@ -1093,7 +1135,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.101-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.104-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -1358,9 +1400,229 @@ function dessinerListeInviter(zone) {
   zone.appendChild(resume); zone.appendChild(envoyer); zone.appendChild(res); majResume();
 }
 // ====== Planning, Lieux et infos : réservés aux organisatrices principales (le serveur refuse aux référentes) ======
+// ====== m2.6 : PLANNING DES BÉNÉVOLES ======
+// Créneaux par équipe et par jour (journées chantier comprises), affectation avec avertissement, copie pour le groupe WhatsApp,
+// un email par bénévole avec son agenda. Réservé aux organisatrices principales et à la référente des bénévoles (le serveur vérifie).
+let bplanDonnees = null, bplanJourChoisi = '', bplanEditeur = null, bplanAjout = null;
+function majMenuBenevolesPlanning() {
+  const b = $('menu-bplanning'); if (!b) return;
+  const peut = !compte || compte.role !== 'referente' || (compte.poles || []).indexOf('Bénévoles') >= 0 || (compte.poles || []).indexOf('Planning bénévoles') >= 0;
+  b.hidden = !peut;
+}
+async function chargerBPlanning() {
+  const r = await appelReglages({ op: 'bplan_lire' });
+  if (r && r.ok) { bplanDonnees = r; const tous = r.chantier.concat(r.jours); if (!bplanJourChoisi || tous.indexOf(bplanJourChoisi) < 0) bplanJourChoisi = r.jours[0] || r.chantier[0] || ''; }
+  return r;
+}
+function bplanJourCourt(j) { try { return new Date(j + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }); } catch (err) { return j; } }
+function bplanJourLong(j) { try { return new Date(j + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (err) { return j; } }
+function bplanH(h) { return String(h || '').replace(/^0(\d)/, '$1').replace(':00', 'h').replace(':', 'h'); }
+function bplanPrenom(id) { const b = (bplanDonnees.benevoles || []).find((x) => x.id === id); return b ? b.prenom : '?'; }
+function bplanManque(jour) { return (bplanDonnees.creneaux || []).filter((c) => c.jour === jour).reduce((s, c) => s + Math.max(0, c.places - c.benevoles.length), 0); }
+function bplanEtat(c) { const n = c.benevoles.length; return n >= c.places ? 'ok' : (n === 0 ? 'vide' : 'presque'); }
+// Le texte pour le groupe WhatsApp d'une équipe, pour un jour : prénoms seulement, ✔️ complet, 🔲 places libres.
+function bplanTexteWhatsApp(equipe, jour) {
+  const cr = bplanDonnees.creneaux.filter((c) => c.jour === jour && c.equipe === equipe);
+  const lignes = ['📅 Planning ' + equipe + ' : ' + bplanJourLong(jour)];
+  cr.forEach((c) => {
+    const noms = c.benevoles.map(bplanPrenom).join(', '), libres = c.places - c.benevoles.length;
+    const horaire = bplanH(c.debut) + ' à ' + bplanH(c.fin);
+    if (libres <= 0) lignes.push('✔️ ' + horaire + ' : ' + noms);
+    else lignes.push('🔲 ' + horaire + ' : ' + (noms ? noms + ' · ' : '') + libres + ' place' + (libres > 1 ? 's libres' : ' libre'));
+  });
+  const lieux = cr.map((c) => c.lieu).filter((x, i, t) => x && t.indexOf(x) === i);
+  if (lieux.length) lignes.push('📍 Rendez-vous : ' + lieux.join(', ') + ', 15 min avant.');
+  if (bplanDonnees.contact) lignes.push('Un souci ? Écris à ' + bplanDonnees.contact + '.');
+  lignes.push('👤 Ton planning perso : ton lien reçu par email');
+  return lignes.join('\n');
+}
+async function bplanCopier(texte, st) {
+  try { await navigator.clipboard.writeText(texte); st.className = 'message ok'; st.textContent = '✓ Copié : colle-le dans le groupe WhatsApp.'; }
+  catch (err) { const t = document.createElement('textarea'); t.value = texte; t.rows = 8; t.className = 'bplan-copie'; st.textContent = 'Sélectionne le texte et copie-le :'; st.className = 'compte'; st.appendChild(t); t.select(); }
+}
+function bplanFormulaire(c) {
+  const d = c || { jour: bplanJourChoisi, debut: '10:00', fin: '14:00', equipe: (bplanDonnees.equipes || [])[0] || '', lieu: '', places: 3, notes: '' };
+  const pan = el('div', 'carte bplan-editeur'); pan.id = 'bplan-editeur';
+  pan.appendChild(el('h3', '', c ? 'Modifier le créneau' : 'Nouveau créneau'));
+  const g = el('div', 'bplan-grille-form');
+  const jour = document.createElement('select'); jour.id = 'bplan-f-jour';
+  bplanDonnees.chantier.concat(bplanDonnees.jours).forEach((j) => { const o = document.createElement('option'); o.value = j; o.textContent = (bplanDonnees.chantier.indexOf(j) >= 0 ? 'Chantier · ' : '') + bplanJourLong(j); jour.appendChild(o); });
+  if (d.jour && jour.querySelector('option[value="' + d.jour + '"]')) jour.value = d.jour;
+  const deb = document.createElement('input'); deb.type = 'time'; deb.id = 'bplan-f-debut'; deb.value = d.debut;
+  const fin = document.createElement('input'); fin.type = 'time'; fin.id = 'bplan-f-fin'; fin.value = d.fin;
+  const eq = document.createElement('select'); eq.id = 'bplan-f-equipe';
+  (bplanDonnees.equipes || []).forEach((x) => { const o = document.createElement('option'); o.value = x; o.textContent = x; eq.appendChild(o); });
+  if (d.equipe && !(bplanDonnees.equipes || []).includes(d.equipe)) { const o = document.createElement('option'); o.value = d.equipe; o.textContent = d.equipe; eq.appendChild(o); }
+  eq.value = d.equipe;
+  const lieu = document.createElement('input'); lieu.type = 'text'; lieu.id = 'bplan-f-lieu'; lieu.value = d.lieu; lieu.placeholder = 'ex. au bar, grand chapiteau'; lieu.maxLength = 120;
+  const places = document.createElement('input'); places.type = 'number'; places.min = 1; places.max = 200; places.id = 'bplan-f-places'; places.value = d.places;
+  const notes = document.createElement('input'); notes.type = 'text'; notes.id = 'bplan-f-notes'; notes.value = d.notes || ''; notes.placeholder = 'facultatif'; notes.maxLength = 400;
+  [['Jour', jour], ['Début', deb], ['Fin', fin], ['Équipe', eq], ['Rendez-vous', lieu], ['Places', places], ['Note pour les bénévoles', notes]].forEach((x) => g.appendChild(planChamp(x[0], x[1])));
+  pan.appendChild(g);
+  const st = el('div', '', ''); st.setAttribute('role', 'status');
+  const act = el('div', 'actions-ligne');
+  const ok = el('button', 'btn', c ? 'Enregistrer' : 'Créer le créneau'); ok.type = 'button';
+  ok.addEventListener('click', async () => {
+    const r = await enregistrer(st, ok, () => appelReglages({ op: 'bplan_creneau_ecrire', id: c ? c.id : '', jour: jour.value, debut: deb.value, fin: fin.value, equipe: eq.value, lieu: lieu.value, places: places.value, notes: notes.value }), 'Enregistré');
+    if (r && r.ok) { bplanDonnees = r; bplanJourChoisi = jour.value; bplanEditeur = null; dessinerBPlanning(); }
+  });
+  const an = el('button', 'btn btn-doux-clair', 'Fermer'); an.type = 'button'; an.addEventListener('click', () => { bplanEditeur = null; dessinerBPlanning(); });
+  act.appendChild(ok); act.appendChild(an);
+  if (c) {
+    const sup = el('button', 'btn btn-danger-doux', 'Supprimer le créneau'); sup.type = 'button';
+    let arme = false;
+    sup.addEventListener('click', async () => {
+      if (!arme) { arme = true; sup.textContent = 'Appuie encore pour supprimer' + (c.benevoles.length ? ' (' + c.benevoles.length + ' bénévole' + (c.benevoles.length > 1 ? 's' : '') + ' retiré' + (c.benevoles.length > 1 ? 's' : '') + ')' : ''); return; }
+      const r = await enregistrer(st, sup, () => appelReglages({ op: 'bplan_creneau_supprimer', id: c.id }), 'Supprimé');
+      if (r && r.ok) { bplanDonnees = r; bplanEditeur = null; dessinerBPlanning(); }
+    });
+    act.appendChild(sup);
+  }
+  pan.appendChild(act); pan.appendChild(st);
+  return pan;
+}
+// Le panneau « Ajouter quelqu'un » : disponibles ce jour-là d'abord (avec le nombre de créneaux qu'ils ont déjà), puis les autres, signalés.
+function bplanPanneauAjout(c) {
+  const pan = el('div', 'carte bplan-ajout'); pan.id = 'bplan-ajout';
+  pan.appendChild(el('h3', '', 'Ajouter au créneau ' + c.equipe + ', ' + bplanH(c.debut) + ' à ' + bplanH(c.fin)));
+  const cherche = document.createElement('input'); cherche.type = 'search'; cherche.placeholder = 'Chercher un prénom ou un nom'; cherche.setAttribute('aria-label', 'Chercher un bénévole');
+  pan.appendChild(cherche);
+  const st = el('div', '', ''); st.setAttribute('role', 'status');
+  const liste = el('div', 'bplan-ajout-liste');
+  const jj = c.jour.slice(8, 10) + '/' + c.jour.slice(5, 7);
+  const dessiner = () => {
+    liste.textContent = '';
+    const q = cherche.value.trim().toLowerCase();
+    const cands = bplanDonnees.benevoles.filter((b) => c.benevoles.indexOf(b.id) < 0 && (!q || (b.prenom + ' ' + b.nom).toLowerCase().indexOf(q) >= 0));
+    const dispo = cands.filter((b) => !b.jours.length || b.jours.indexOf(jj) >= 0), autres = cands.filter((b) => b.jours.length && b.jours.indexOf(jj) < 0);
+    const bloc = (titre, gens, classe) => {
+      if (!gens.length) return;
+      liste.appendChild(el('p', 'bplan-ajout-titre ' + classe, titre));
+      gens.sort((a, b) => (a.equipes.indexOf(c.equipe) < 0) - (b.equipes.indexOf(c.equipe) < 0) || a.nb - b.nb).forEach((b) => {
+        const bt = el('button', 'bplan-personne ' + classe, ''); bt.type = 'button';
+        bt.appendChild(el('span', 'bplan-personne-nom', b.prenom + ' ' + b.nom));
+        bt.appendChild(el('span', 'bplan-personne-info', (b.equipes.indexOf(c.equipe) >= 0 ? c.equipe + ' · ' : '') + b.nb + ' créneau' + (b.nb > 1 ? 'x' : '') + (classe === 'pas-dispo' ? ' · a dit : ' + (b.jours.join(', ') || '?') : '')));
+        bt.addEventListener('click', async () => {
+          let r = await appelReglages({ op: 'bplan_affecter', creneau: c.id, benevole: b.id });
+          if (r && r.a_confirmer) {
+            st.className = 'message ko'; st.textContent = r.error + ' ';
+            const oui = el('button', 'btn btn-doux', 'Ajouter quand même'); oui.type = 'button';
+            oui.addEventListener('click', async () => { const r2 = await appelReglages({ op: 'bplan_affecter', creneau: c.id, benevole: b.id, confirmer: true }); if (r2 && r2.ok) { bplanDonnees = r2; bplanAjout = null; dessinerBPlanning(); } else if (r2) { st.textContent = r2.error || 'Impossible.'; } });
+            st.appendChild(oui); return;
+          }
+          if (r && r.ok) { bplanDonnees = r; bplanAjout = null; dessinerBPlanning(); } else if (r) { st.className = 'message ko'; st.textContent = r.error || 'Impossible.'; }
+        });
+        liste.appendChild(bt);
+      });
+    };
+    bloc('Disponibles ce jour-là', dispo, 'dispo');
+    bloc('Pas disponibles ce jour-là (on peut quand même les ajouter)', autres, 'pas-dispo');
+    if (!cands.length) liste.appendChild(el('p', 'compte', q ? 'Personne ne correspond.' : 'Tous les bénévoles acceptés sont déjà sur ce créneau.'));
+  };
+  cherche.addEventListener('input', dessiner); dessiner();
+  pan.appendChild(liste); pan.appendChild(st);
+  const f = el('button', 'btn btn-doux-clair', 'Fermer'); f.type = 'button'; f.addEventListener('click', () => { bplanAjout = null; dessinerBPlanning(); });
+  pan.appendChild(f);
+  return pan;
+}
+function bplanCarte(c) {
+  const etat = bplanEtat(c), libres = c.places - c.benevoles.length;
+  const art = el('article', 'bplan-creneau etat-' + etat);
+  const tete = el('div', 'bplan-creneau-tete');
+  const titre = el('button', 'bplan-creneau-heure', bplanH(c.debut) + ' à ' + bplanH(c.fin)); titre.type = 'button'; titre.title = 'Modifier ce créneau';
+  titre.addEventListener('click', () => { bplanEditeur = c.id; bplanAjout = null; dessinerBPlanning(); });
+  tete.appendChild(titre);
+  tete.appendChild(el('span', 'bplan-etat', etat === 'ok' ? '✔ Complet · ' + c.benevoles.length + ' / ' + c.places : (etat === 'vide' ? 'On cherche ' + c.places + ' personne' + (c.places > 1 ? 's' : '') : 'Encore ' + libres + ' · ' + c.benevoles.length + ' / ' + c.places)));
+  art.appendChild(tete);
+  if (c.lieu || c.notes) art.appendChild(el('p', 'bplan-lieu', [c.lieu ? 'Rendez-vous : ' + c.lieu : '', c.notes].filter(Boolean).join(' · ')));
+  const gens = el('div', 'bplan-gens');
+  c.benevoles.forEach((id) => {
+    const p = el('span', 'bplan-chip', bplanPrenom(id));
+    const x = el('button', 'bplan-chip-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Retirer ' + bplanPrenom(id) + ' du créneau');
+    x.addEventListener('click', async () => { const r = await appelReglages({ op: 'bplan_affecter', creneau: c.id, benevole: id, retirer: true }); if (r && r.ok) { bplanDonnees = r; dessinerBPlanning(); } });
+    p.appendChild(x); gens.appendChild(p);
+  });
+  if (libres > 0) { const a = el('button', 'bplan-ajouter', '+ Ajouter quelqu’un'); a.type = 'button'; a.addEventListener('click', () => { bplanAjout = c.id; bplanEditeur = null; dessinerBPlanning(); }); gens.appendChild(a); }
+  art.appendChild(gens);
+  return art;
+}
+function dessinerBPlanning() {
+  const zone = $('vue-bplanning'); zone.textContent = '';
+  const page = el('div', 'page'); zone.appendChild(page);
+  const tp = el('div', 'titre-page');
+  const rd = el('div', 'rond'); rd.setAttribute('aria-hidden', 'true'); rd.dataset.ico = 'CALENDAR.png'; tp.appendChild(rd);
+  const tt = el('div', ''); tt.appendChild(el('h1', '', 'Planning des bénévoles')); tt.appendChild(el('p', '', 'Les créneaux de chaque équipe, jour par jour'));
+  tp.appendChild(tt); page.appendChild(tp);
+  if (!bplanDonnees) { page.appendChild(el('p', 'compte', 'Chargement…')); chargerBPlanning().then((r) => { if (vue === 'bplanning') { if (r && !r.ok) { page.appendChild(el('p', 'message ko', r.error || 'Impossible de charger le planning.')); } else dessinerBPlanning(); } }); return; }
+  const D = bplanDonnees;
+  // la barre du haut : envoyer, nouveau créneau
+  const barre = el('div', 'outils bplan-outils');
+  const st = el('div', '', ''); st.setAttribute('role', 'status');
+  const env = el('button', 'btn', D.a_envoyer ? 'Envoyer les plannings (' + D.a_envoyer + ')' : 'Plannings envoyés ✓'); env.type = 'button'; env.id = 'bplan-envoyer'; env.disabled = !D.a_envoyer;
+  let armeEnv = false;
+  env.addEventListener('click', async () => {
+    if (!armeEnv) { armeEnv = true; env.textContent = 'Confirmer : ' + D.a_envoyer + ' email' + (D.a_envoyer > 1 ? 's' : '') + ' avec leur agenda'; return; }
+    const r = await enregistrer(st, env, () => appelReglages({ op: 'bplan_envoyer' }), '');
+    if (r && r.ok) { bplanDonnees = r; dessinerBPlanning(); const s2 = $('bplan-statut'); if (s2) { s2.className = r.erreurs ? 'message ko' : 'message ok'; s2.textContent = (r.mode === 'TEST' ? 'Mode TEST : ' : '') + r.envoyes + ' planning' + (r.envoyes > 1 ? 's envoyés' : ' envoyé') + (r.erreurs ? ', ' + r.erreurs + ' en erreur : ' + r.details.join(' ') : '') + (r.restants ? '. ' + r.restants + ' restent pour demain (limite Google).' : '.'); } }
+  });
+  const tous = el('button', 'btn btn-doux-clair', 'Tout renvoyer'); tous.type = 'button'; tous.title = 'Renvoie à tous ceux qui ont des créneaux, même sans changement';
+  let armeTous = false;
+  tous.addEventListener('click', async () => {
+    if (!armeTous) { armeTous = true; tous.textContent = 'Confirmer : renvoyer à tout le monde'; return; }
+    const r = await enregistrer(st, tous, () => appelReglages({ op: 'bplan_envoyer', tous: true }), '');
+    if (r && r.ok) { bplanDonnees = r; dessinerBPlanning(); const s2 = $('bplan-statut'); if (s2) { s2.className = 'message ok'; s2.textContent = r.envoyes + ' planning(s) renvoyé(s).'; } }
+  });
+  const nv = el('button', 'btn btn-doux', '+ Nouveau créneau'); nv.type = 'button'; nv.id = 'bplan-nouveau';
+  nv.addEventListener('click', () => { bplanEditeur = 'nouveau'; bplanAjout = null; dessinerBPlanning(); });
+  if (D.restreint) { barre.appendChild(nv); } else { barre.appendChild(env); barre.appendChild(tous); barre.appendChild(nv); }   // v3.103 : une sous-référente ne fait pas l'envoi des plannings
+  page.appendChild(barre);
+  st.id = 'bplan-statut'; page.appendChild(st);
+  page.appendChild(el('p', 'aide-statut', D.restreint ? 'Tu gères les créneaux de ton équipe. L\u2019envoi des plannings aux bénévoles est fait par la référente des bénévoles.' : 'Un seul email par bénévole, avec la liste de ses créneaux et un fichier qui ajoute tout à son agenda (rappel une heure avant). Un planning qui change est marqué « à envoyer ».'));
+  if (!D.jours.length && !D.chantier.length) { page.appendChild(el('p', 'message ko', 'Les jours du festival ne sont pas définis.')); return; }
+  // les jours
+  const jours = el('div', 'bplan-jours'); jours.setAttribute('role', 'tablist'); jours.setAttribute('aria-label', 'Jour');
+  D.chantier.concat(D.jours).forEach((j) => {
+    const manque = bplanManque(j), aCreneaux = D.creneaux.some((c) => c.jour === j);
+    const b = el('button', 'bplan-jour' + (D.chantier.indexOf(j) >= 0 ? ' chantier' : '') + (j === bplanJourChoisi ? ' actif' : ''), (D.chantier.indexOf(j) >= 0 ? 'Chantier · ' : '') + bplanJourCourt(j) + (aCreneaux ? (manque ? ' · il manque ' + manque : ' · ✔') : ''));
+    b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', j === bplanJourChoisi ? 'true' : 'false');
+    b.addEventListener('click', () => { bplanJourChoisi = j; bplanAjout = null; bplanEditeur = null; dessinerBPlanning(); });
+    jours.appendChild(b);
+  });
+  page.appendChild(jours);
+  if (bplanEditeur) page.appendChild(bplanFormulaire(bplanEditeur === 'nouveau' ? null : D.creneaux.find((c) => c.id === bplanEditeur)));
+  const ajout = bplanAjout ? D.creneaux.find((c) => c.id === bplanAjout) : null;
+  if (ajout) page.appendChild(bplanPanneauAjout(ajout));
+  // les équipes du jour, en colonnes
+  const duJour = D.creneaux.filter((c) => c.jour === bplanJourChoisi);
+  const equipes = D.equipes.concat(duJour.map((c) => c.equipe)).filter((x, i, t) => t.indexOf(x) === i && duJour.some((c) => c.equipe === x));
+  if (!duJour.length) page.appendChild(el('p', 'compte', 'Pas encore de créneau ce jour-là. Presse « + Nouveau créneau ».'));
+  const grille = el('div', 'bplan-colonnes');
+  equipes.forEach((eq, k) => {
+    const col = el('section', 'bplan-colonne couleur-' + (k % 7)); col.setAttribute('aria-label', eq);
+    const cr = duJour.filter((c) => c.equipe === eq), pl = cr.reduce((s, c) => s + c.places, 0), pris = cr.reduce((s, c) => s + c.benevoles.length, 0);
+    const tete = el('div', 'bplan-colonne-tete'); tete.appendChild(el('h2', '', eq)); tete.appendChild(el('p', 'bplan-compte', pris + ' / ' + pl + ' places'));
+    col.appendChild(tete);
+    cr.forEach((c) => col.appendChild(bplanCarte(c)));
+    const sw = el('div', '', ''); sw.setAttribute('role', 'status');
+    const cp = el('button', 'btn btn-doux-clair bplan-copier', 'Copier pour WhatsApp'); cp.type = 'button';
+    cp.addEventListener('click', () => bplanCopier(bplanTexteWhatsApp(eq, bplanJourChoisi), sw));
+    col.appendChild(cp); col.appendChild(sw);
+    grille.appendChild(col);
+  });
+  page.appendChild(grille);
+  // ceux qui n'ont encore aucun créneau
+  const sans = D.benevoles.filter((b) => !b.nb);
+  const det = document.createElement('details'); det.className = 'bplan-sans';
+  const sm = document.createElement('summary'); sm.textContent = 'Bénévoles sans créneau (' + sans.length + ')'; det.appendChild(sm);
+  if (!sans.length) det.appendChild(el('p', 'compte', 'Tout le monde a au moins un créneau.'));
+  sans.forEach((b) => det.appendChild(el('p', 'bplan-sans-ligne', b.prenom + ' ' + b.nom + (b.equipes.length ? ' · ' + b.equipes.join(', ') : '') + (b.jours.length ? ' · ' + b.jours.join(', ') : ''))));
+  page.appendChild(det);
+}
+
 function majMenuProgramme() {
   const ref = !!(compte && compte.role === 'referente');
   ['menu-planning', 'menu-lieux'].forEach((id) => { const b = $(id); if (b) b.hidden = ref; });
+  majMenuBenevolesPlanning();   // v3.103
 }
 function planChamp(libelle, controle) { const l = document.createElement('label'); l.className = 'plan-champ'; l.appendChild(el('span', '', libelle)); l.appendChild(controle); return l; }
 function planCase(libelle, id, coche) {
@@ -1490,7 +1752,7 @@ function planEditeurDOM() {
 function dessinerPlanning() {
   const zone = $('vue-planning'); zone.textContent = '';
   const c = el('div', 'bloc plan-bloc'); c.id = 'plan-bloc'; zone.appendChild(c);
-  c.appendChild(el('h2', '', 'Planning'));
+  c.appendChild(el('h2', '', 'Planning du festival'));
   if (!planDonnees) { c.appendChild(el('p', 'compte', 'Chargement…')); chargerPlanning().then(() => { if (vue === 'planning') dessinerPlanning(); }); return; }
   const al = planCompterAlertes();
   c.appendChild(barrePublication(planDonnees.publication, al.rouge, (r) => { planDonnees.publication = r.publication; dessinerPlanning(); }));
@@ -1939,7 +2201,7 @@ window.addEventListener('focus', () => verifierVersionPage(false));
 verifierVersionPage(true);
 
 function naviguer(nom) {
-  vue = ['candidatures', 'participants', 'benevoles', 'stats', 'reglages', 'formulaires', 'detail', 'inviter', 'planning', 'lieux'].indexOf(nom) >= 0 ? nom : 'accueil';
+  vue = ['candidatures', 'participants', 'benevoles', 'stats', 'reglages', 'formulaires', 'detail', 'inviter', 'planning', 'lieux', 'bplanning'].indexOf(nom) >= 0 ? nom : 'accueil';
   $('vue-accueil').hidden = vue !== 'accueil';
   $('vue-candidatures').hidden = vue !== 'candidatures';
   $('vue-participants').hidden = vue !== 'participants';
@@ -1947,6 +2209,7 @@ function naviguer(nom) {
   $('vue-stats').hidden = vue !== 'stats';
   $('vue-inviter').hidden = vue !== 'inviter';
   $('vue-planning').hidden = vue !== 'planning';
+  $('vue-bplanning').hidden = vue !== 'bplanning';
   $('vue-lieux').hidden = vue !== 'lieux';
   $('vue-reglages').hidden = vue !== 'reglages';
   $('vue-formulaires').hidden = vue !== 'formulaires';
@@ -1961,6 +2224,7 @@ function naviguer(nom) {
   else if (vue === 'stats') chargerStatsDetail(false);
   else if (vue === 'inviter') dessinerInviter();
   else if (vue === 'planning') dessinerPlanning();
+  else if (vue === 'bplanning') dessinerBPlanning();
   else if (vue === 'lieux') dessinerLieux();
   else if (vue === 'reglages') chargerReglages();
   else if (vue === 'formulaires') chargerFormulaires();
@@ -2427,6 +2691,65 @@ function construirePole(z, p, r) {
   choisir(REGLAGES_SOUS_ONGLETS[p.nom] || 'infos');
 }
 
+// v3.104 : la référente des bénévoles crée et gère ses sous-référentes d'équipe (compte limité au planning de ses équipes).
+function blocSousReferentes() {
+  const bloc = blocReglages('Mes sous-référentes d’équipe', 'Une sous-référente voit et modifie seulement le planning de ses équipes. Elle se connecte avec son propre code. Elle ne voit ni les bénévoles ni les emails, et n’envoie pas les plannings.');
+  bloc.id = 'reg-sousref';
+  const zone = el('div', ''); bloc.appendChild(zone);
+  let etat = null;
+  const st = el('div', '', ''); st.setAttribute('role', 'status');
+  const montrerCode = (nom, c) => { st.textContent = ''; if (!c) return; st.appendChild(el('p', 'message ok', 'Code de départ de ' + nom + ' : à noter maintenant, il ne sera plus affiché.')); st.appendChild(el('span', 'code-initial', c)); st.appendChild(el('p', 'compte', 'Donne-le-lui par un canal privé. Elle choisira son propre code à la première connexion.')); };
+  const appel = async (corps, msg) => { const rep = await enregistrer(st, null, () => appelReglages(corps), msg); if (rep && rep.ok) { etat = rep; dessiner(); } return rep; };
+  const formulaire = (existant) => {
+    const f = el('div', 'carte'); f.appendChild(el('h4', '', existant ? 'Modifier ' + existant.nom : 'Nouvelle sous-référente'));
+    const nom = champReglage('Nom', existant ? existant.nom : '', { nom: 'sousref-nom' }); f.appendChild(nom.boite);
+    const mail = champReglage('Email (pour l’invitation)', existant ? existant.email : '', { nom: 'sousref-email', type: 'email' }); f.appendChild(mail.boite);
+    f.appendChild(el('p', 'compte', 'Ses équipes :'));
+    const choisies = existant ? existant.equipes.slice() : [];
+    const boite = el('div', 'comptes-poles');
+    (etat.equipes_possibles || []).concat(choisies).filter((x, i, t) => x && t.indexOf(x) === i).forEach((e) => {
+      const lab = el('label', 'sauv-case'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = e; cb.checked = choisies.indexOf(e) >= 0;
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(' ' + e)); boite.appendChild(lab);
+    });
+    f.appendChild(boite);
+    const autre = champReglage('Autre équipe (si elle n’est pas dans la liste)', '', { nom: 'sousref-autre', placeholder: 'ex. Cuisine' }); f.appendChild(autre.boite);
+    const ok = el('button', 'btn', existant ? 'Enregistrer' : 'Créer le compte'); ok.type = 'button'; ok.id = 'sousref-valider';
+    const non = el('button', 'btn btn-doux-clair', 'Annuler'); non.type = 'button'; non.addEventListener('click', () => { zone.textContent = ''; dessiner(); });
+    ok.addEventListener('click', async () => {
+      const eqs = Array.from(boite.querySelectorAll('input:checked')).map((x) => x.value); const a = String(autre.saisie.value || '').trim(); if (a && eqs.indexOf(a) < 0) eqs.push(a);
+      const corps = existant ? { op: 'sousref_modifier', id: existant.id } : { op: 'sousref_creer' };
+      const rep = await appel(Object.assign(corps, { nom: nom.saisie.value, email: mail.saisie.value, equipes: eqs }), existant ? 'Compte modifié' : 'Compte créé');
+      if (rep && rep.ok) montrerCode(nom.saisie.value, rep.code_initial);
+    });
+    f.appendChild(ok); f.appendChild(non);
+    zone.textContent = ''; zone.appendChild(f);
+  };
+  const dessiner = () => {
+    zone.textContent = '';
+    if (!etat) { zone.appendChild(el('p', 'compte', 'Chargement…')); return; }
+    const nv = el('button', 'btn btn-doux', '+ Nouvelle sous-référente'); nv.type = 'button'; nv.id = 'sousref-nouveau'; nv.addEventListener('click', () => { st.textContent = ''; formulaire(null); });
+    zone.appendChild(nv);
+    if (!etat.comptes.length) zone.appendChild(el('p', 'compte', 'Aucune sous-référente pour l’instant.'));
+    etat.comptes.forEach((c) => {
+      const l = el('div', 'compte-ligne'); l.dataset.compteId = c.id;
+      const tete = el('div', 'compte-tete'); tete.appendChild(el('strong', '', c.nom)); tete.appendChild(el('span', 'sauv-type sauv-speciale', c.equipes.join(', ') || 'aucune équipe')); l.appendChild(tete);
+      l.appendChild(el('p', 'compte-detail', c.email || 'Pas d’adresse email : ajoute-la avec « Modifier » pour envoyer l’invitation.'));
+      l.appendChild(el('p', 'compte', c.invite_le ? 'Invitation envoyée le ' + c.invite_le : (c.doit_changer ? 'Code de départ pas encore changé' : 'Code personnel choisi')));
+      const bm = el('button', 'btn btn-doux-clair', 'Modifier'); bm.type = 'button'; bm.addEventListener('click', () => { st.textContent = ''; formulaire(c); });
+      const bi = el('button', 'btn btn-doux-clair', 'Envoyer l’invitation'); bi.type = 'button';
+      bi.addEventListener('click', async () => { const rep = await appel({ op: 'sousref_inviter', id: c.id }, 'Invitation envoyée'); if (rep && rep.ok && rep.envoye_a) st.appendChild(el('p', 'compte', (rep.reel ? 'Invitation envoyée à ' : 'Mode TEST : envoyée à ') + rep.envoye_a)); });
+      const br = el('button', 'btn btn-doux-clair', 'Nouveau code'); br.type = 'button';
+      br.addEventListener('click', async () => { const rep = await appel({ op: 'sousref_reinitialiser', id: c.id }, 'Code réinitialisé'); if (rep && rep.ok) montrerCode(c.nom, rep.code_initial); });
+      const bs = el('button', 'btn btn-danger', 'Supprimer'); bs.type = 'button'; let sur = false;
+      bs.addEventListener('click', async () => { if (!sur) { sur = true; bs.textContent = 'Confirmer la suppression'; return; } await appel({ op: 'sousref_supprimer', id: c.id }, 'Compte supprimé'); });
+      [bm, bi, br, bs].forEach((b) => l.appendChild(b));
+      zone.appendChild(l);
+    });
+  };
+  appelReglages({ op: 'sousref_lire' }).then((r) => { if (r && r.ok) { etat = r; dessiner(); } else { zone.textContent = ''; zone.appendChild(el('p', 'message ko', (r && r.error) || 'Impossible de charger.')); } });
+  dessiner(); bloc.appendChild(st);
+  return bloc;
+}
 function construireBenevoles(z, r) {
   const ouv = blocReglages('Ouverture', "Ferme les candidatures de bénévoles quand c'est complet. Le public voit un message clair.");
   ouv.appendChild(ligneFormulaire(r, ['benevoles', 'Candidatures de bénévoles', 'benevoles_ouverts', 'message_ferme_benevoles']));
@@ -2436,6 +2759,7 @@ function construireBenevoles(z, r) {
   const sEm = el('div', '', ''); sEm.setAttribute('role', 'status'); const bEm = el('button', 'btn', 'Enregistrer'); bEm.type = 'button'; bEm.id = 'reg-enregistrer-emails';
   bEm.addEventListener('click', () => enregistrer(sEm, bEm, async () => gardeReglages(await appelReglages({ op: 'reglages_ecrire', valeurs: { email_benevoles: eb.saisie.value } }))));
   ad.appendChild(bEm); ad.appendChild(sEm); z.appendChild(ad);
+  z.appendChild(blocSousReferentes());   // v3.104
   const li = blocReglages('Liste dorée et liste noire', "Une ligne = un email, OU un téléphone, OU un nom (prénom et nom, dans n'importe quel ordre). Quand l'email, le téléphone ou le nom d'un bénévole est dans une liste, une étoile (liste dorée) ou un carré noir (liste noire) apparaît à côté de son nom.");
   const bLi = champsEnregistrables(li, [['liste_doree', 'Liste dorée (★)', r.listes.doree, 'un email, un téléphone ou un nom par ligne', 6], ['liste_noire', 'Liste noire (■)', r.listes.noire, 'un email, un téléphone ou un nom par ligne', 6], ['emails_de_test', 'Adresses de test (réutilisables sans avertissement ni limite)', r.listes.test, 'une adresse par ligne', 4]]);
   bLi.id = 'reg-enregistrer-listes'; z.appendChild(li);
@@ -2446,7 +2770,7 @@ function construireBenevoles(z, r) {
     const bHe = champsEnregistrables(he, [['hebergement_artistes', 'Choix proposés', r.listes.hebergement, 'un choix par ligne', 5]]);
     bHe.id = 'reg-enregistrer-hebergement'; z.appendChild(he);
   }
-  const tx = blocReglages('Emails des bénévoles', 'Les 4 emails envoyés aux bénévoles. Ils ne dépendent d\'aucun pôle.');
+  const tx = blocReglages('Emails des bénévoles', 'Les 5 emails envoyés aux bénévoles (dont le contrat, envoyé avec son PDF). Ils ne dépendent d\'aucun pôle.');
   r.textes.filter((t) => /^benevole_/.test(t.cle)).forEach((t) => tx.appendChild(detailTexte({
     cle: t.cle, portee: 'commun', libelle: t.libelle, objet: t.objet, corps: t.corps, defaut: t.defaut, libelleRemettre: "Remettre le texte d'origine", messageRemis: "Texte d'origine remis",
     enregistrer: async (o, c) => gardeReglages(await appelReglages({ op: 'texte_ecrire', cle: t.cle, objet: o, corps: c })),
@@ -2717,12 +3041,32 @@ function dessinerComptes(adm) {
     const zonePoles = el('div', ''); form.appendChild(zonePoles);
     let lire = () => [];
     const dessinerPoles = () => { zonePoles.textContent = ''; if (role.value === 'referente') lire = cases(zonePoles, existant ? existant.poles : []); else lire = () => []; };
-    role.addEventListener('change', dessinerPoles); dessinerPoles();
+    // v3.103 : « Planning bénévoles » = sous-référente : on choisit ses équipes (elle ne verra que leurs créneaux)
+    const zoneEq = el('div', ''); form.appendChild(zoneEq);
+    let choixEq = existant ? (existant.equipes || []).slice() : [], lireEq = () => choixEq;
+    const dessinerEq = () => {
+      zoneEq.textContent = '';
+      const pc = role.value === 'referente' ? lire() : [];
+      if (pc.indexOf('Planning bénévoles') < 0 || pc.indexOf('Bénévoles') >= 0) { lireEq = () => []; return; }
+      zoneEq.appendChild(el('p', 'compte', 'Équipes de cette sous-référente : elle ne verra et ne modifiera que leurs créneaux.'));
+      const boite = el('div', 'comptes-poles'); boite.id = 'compte-equipes';
+      const toutes = ((etat && etat.equipes_possibles) || []).concat(choixEq).filter((x, i, t) => x && t.indexOf(x) === i);
+      toutes.forEach((e) => {
+        const lab = el('label', 'sauv-case'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = e; cb.checked = choixEq.indexOf(e) >= 0;
+        lab.appendChild(cb); lab.appendChild(document.createTextNode(' ' + e)); boite.appendChild(lab);
+      });
+      zoneEq.appendChild(boite);
+      const autre = champReglage('Autre équipe (si elle n’est pas dans la liste)', '', { nom: 'compte-equipe-autre', placeholder: 'ex. Cuisine' });
+      zoneEq.appendChild(autre.boite);
+      lireEq = () => { const l = Array.from(boite.querySelectorAll('input:checked')).map((x) => x.value); const a = String(autre.saisie.value || '').trim(); if (a && l.indexOf(a) < 0) l.push(a); choixEq = l; return l; };
+    };
+    zonePoles.addEventListener('change', () => { lireEq(); dessinerEq(); });
+    role.addEventListener('change', () => { dessinerPoles(); dessinerEq(); }); dessinerPoles(); dessinerEq();
     const ok = el('button', 'btn', existant ? 'Enregistrer' : 'Créer le compte'); ok.type = 'button'; ok.id = 'compte-valider';
     const annuler = el('button', 'btn btn-doux-clair', 'Annuler'); annuler.type = 'button'; annuler.addEventListener('click', () => { form.textContent = ''; });
     ok.addEventListener('click', async () => {
       const op = existant ? { op: 'compte_modifier', id: existant.id } : { op: 'compte_creer' };
-      const rep = await enregistrer(st, ok, () => appelAdmin(Object.assign(op, { nom: nom.saisie.value, email: mail.saisie.value, role: role.value, poles: lire() })), existant ? 'Compte modifié' : 'Compte créé');
+      const rep = await enregistrer(st, ok, () => appelAdmin(Object.assign(op, { nom: nom.saisie.value, email: mail.saisie.value, role: role.value, poles: lire(), equipes: lireEq() })), existant ? 'Compte modifié' : 'Compte créé');
       if (rep && rep.ok) { form.textContent = ''; dessiner(rep); montrerCode(nom.saisie.value, rep.code_initial); }
     });
     form.appendChild(ok); form.appendChild(annuler);
@@ -2735,7 +3079,7 @@ function dessinerComptes(adm) {
     r.comptes.forEach((c) => {
       const l = el('div', 'compte-ligne'); l.dataset.compteId = c.id;
       const tete = el('div', 'compte-tete'); tete.appendChild(el('strong', '', c.nom));
-      tete.appendChild(el('span', 'sauv-type' + (c.role === 'maitre' ? '' : ' sauv-speciale'), c.role === 'maitre' ? 'organisatrice principale' : 'référente : ' + (c.poles.join(', ') || 'aucun pôle')));
+      tete.appendChild(el('span', 'sauv-type' + (c.role === 'maitre' ? '' : ' sauv-speciale'), c.role === 'maitre' ? 'organisatrice principale' : 'référente : ' + (c.poles.join(', ') || 'aucun pôle') + ((c.equipes || []).length ? ' (' + c.equipes.join(', ') + ')' : '')));
       l.appendChild(tete);
       l.appendChild(el('p', 'compte-detail' + (c.email ? ' compte-mail' : ''), c.email ? c.email : 'Pas d’adresse email : ajoute-la avec « Modifier » pour pouvoir envoyer l’invitation.'));
       const pastilles = el('div', 'compte-pastilles');
@@ -4799,7 +5143,7 @@ function dessinerDetail(d, listes, mode) {
   let carteContrat = null;
   if (genre === 'candidature' || genre === 'benevole') {
     carteContrat = carte('Contrat à envoyer (le nôtre)'); carteContrat.classList.add('carte-contrat');
-    carteContrat.appendChild(el('p', 'compte', "Prépare le contrat de cette personne (avec son nom), puis choisis-le ici : PDF, 10 Mo au maximum. Il est ajouté dès que tu le choisis. Seule l'équipe le voit. Il part en pièce jointe de l'email d'acceptation."));
+    carteContrat.appendChild(el('p', 'compte', "Prépare le contrat de cette personne (avec son nom), puis choisis-le ici : PDF, 10 Mo au maximum. Il est ajouté dès que tu le choisis. Seule l'équipe le voit. Pour un bénévole : bouton « Envoyer le contrat par email » ci-dessous (email « Contrat », texte modifiable dans Réglages, Bénévoles). Pour les autres pôles : il part en pièce jointe de l'email d'acceptation."));
     const etatC = el('p', 'contrat-etat-fiche'); etatC.id = 'contrat-fiche-etat';
     const fichierC = document.createElement('input'); fichierC.type = 'file'; fichierC.accept = 'application/pdf,.pdf'; fichierC.id = 'contrat-fiche-fichier';
     const boutonC = el('button', 'btn', 'Ajouter le contrat'); boutonC.type = 'button'; boutonC.id = 'contrat-fiche-envoyer'; boutonC.hidden = true;   // plus de bouton : le PDF est ajouté dès qu'on le choisit
