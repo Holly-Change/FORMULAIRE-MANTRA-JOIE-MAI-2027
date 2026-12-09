@@ -205,6 +205,7 @@ function installerPortail() {
   if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'surSuiviModifie'; })) {
     ScriptApp.newTrigger('surSuiviModifie').forSpreadsheet(classeur).onEdit().create();
   }
+  try { if (!eqChauffeActive_()) eqChauffeRegler_(true); } catch (errChauffe) { Logger.log('Chauffe : ' + errChauffe.message); }   // v3.109
   // Sauvegarde automatique chaque nuit (une seule fois : si le déclencheur existe, on n'y touche pas).
   try { if (!eqSauvegardeAutoActive_()) eqSauvegardeAutoRegler_(true); } catch (errSauv) { Logger.log('Sauvegarde automatique : ' + errSauv.message); }
   // Textes, tarifs, liens et référentes validés : appliqués une seule fois par version, sans clic (le bouton de Réglages reste pour plus tard).

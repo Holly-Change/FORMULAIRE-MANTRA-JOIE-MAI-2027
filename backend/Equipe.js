@@ -432,7 +432,7 @@ function eqPermission_(sess, op, data) {
   if (sess.role === 'maitre') return null;
   const interdit = function (msg) { return { ok: false, interdit: true, error: msg || "Ton compte n'a pas accès à cette partie." }; };
   if (op === 'fiche_pdf') return eqPeutPole_(sess, eqPoleDuDossier_(clean_(data.dossier))) ? null : interdit("Cette fiche n'est pas dans ton pôle.");   // v3.78 : la fiche PDF suit la règle du pôle comme le reste
-  if (['list', 'list_participants', 'list_benevoles', 'stats', 'reglages_lire', 'mon_code_changer', 'admin_login', 'editions_lire', 'quota_lire'].indexOf(op) >= 0) return null;
+  if (['list', 'demarrage', 'list_participants', 'list_benevoles', 'stats', 'reglages_lire', 'mon_code_changer', 'admin_login', 'editions_lire', 'quota_lire'].indexOf(op) >= 0) return null;
   // v3.101 : une référente du pôle Bénévoles règle SES réglages (listes dorée/noire, email des réponses, groupe WhatsApp, ouverture, 4 emails) ; rien d'autre.
   if (op === 'reglages_ecrire' && data.valeurs && typeof data.valeurs === 'object' && Object.keys(data.valeurs).length && Object.keys(data.valeurs).every(function (k) { return k === 'liste_doree' || k === 'liste_noire'; })) return null;   // v3.105 : la liste dorée / noire, pour toutes les référentes
   if (op === 'reglages_ecrire' && sess.poles.indexOf('Bénévoles') >= 0 && data.valeurs && typeof data.valeurs === 'object' && Object.keys(data.valeurs).length && Object.keys(data.valeurs).every(function (k) { return EQ_REGLAGES_REFERENTE_BENEV.indexOf(k) >= 0; })) return null;
@@ -885,6 +885,16 @@ function equipe_(data) {
   if (op === 'invitations_envoyer') return eqVerrouille_(function () { return invitationsEnvoyer_(clean_(data.source), data.ids); });
   if (op === 'quota_lire') return { ok: true, quota: quotaEmails_() };
   if (op === 'list') return eqAvecMode_(eqFiltrerListe_(sess, eqListe_()));
+  if (op === 'demarrage') {   // v3.109 : tout ce que la page demande à l'ouverture, en une seule requête
+    MEMO_EXEC.lecture = true;
+    try {
+      const r = eqAvecMode_(eqFiltrerListe_(sess, eqListe_()));
+      r.participants = eqAvecMode_(eqFiltrerListe_(sess, eqListeParticipants_())).items;
+      r.benevoles = eqAvecMode_(eqFiltrerBenevoles_(sess, eqListeBenevoles_())).items;
+      r.stats = eqStatsPour_(sess);
+      return r;
+    } finally { MEMO_EXEC.lecture = false; MEMO_EXEC.onglets = null; MEMO_EXEC.suiviLignes = null; }
+  }
   if (op === 'detail') return eqDetail_(clean_(data.id));
   if (op === 'fichier_ouvrir') return eqFichierOuvrir_(data);
   if (op === 'fiche_pdf') return eqFichePdf_(data.fiche, data.dossier);
@@ -1438,7 +1448,13 @@ function eqEnvoyerLibre_(id, objet, corps, groupe) {
 function eqOngletsParticipants_() { return Object.keys(TABS).filter(function (c) { return c !== 'Bénévole'; }).map(function (c) { return TABS[c]; }); }
 
 // Lit un onglet de la base (Artistes, Bénévoles...) : une liste d'objets { clé: valeur }.
+// v3.109 : pendant l'opération de lecture « demarrage », un onglet n'est lu qu'une fois (liste, participants, bénévoles et chiffres le partagent).
+// Jamais actif pendant une écriture : MEMO_EXEC.lecture n'est levé que par « demarrage ».
 function eqLireOnglet_(tab) {
+  if (MEMO_EXEC.lecture) { MEMO_EXEC.onglets = MEMO_EXEC.onglets || {}; if (!MEMO_EXEC.onglets[tab]) MEMO_EXEC.onglets[tab] = eqLireOngletBrut_(tab); return MEMO_EXEC.onglets[tab].slice(); }
+  return eqLireOngletBrut_(tab);
+}
+function eqLireOngletBrut_(tab) {
   const feuille = classeur_().getSheetByName(tab);
   if (!feuille || feuille.getLastRow() < 2) return [];
   const colonnes = columnsFor_(tab);
@@ -1453,6 +1469,10 @@ function eqLireOnglet_(tab) {
 }
 
 function eqSuiviLignes_() {
+  if (MEMO_EXEC.lecture) { if (!MEMO_EXEC.suiviLignes) MEMO_EXEC.suiviLignes = eqSuiviLignesBrut_(); return MEMO_EXEC.suiviLignes.slice(); }
+  return eqSuiviLignesBrut_();
+}
+function eqSuiviLignesBrut_() {
   const feuille = feuilleSuivi_();
   const lignes = [];
   if (feuille.getLastRow() < 2) return lignes;
@@ -3229,4 +3249,15 @@ function eqAccueilModifier_(id, accueil) {
     const r = accueilEcrire_(id, pole, tab, String(o.name || ''), accueil, 'Équipe');
     return { ok: true, accueil: r.accueil, accueil_data: r.accueil_data };
   } catch (err) { return { ok: false, error: err.message }; }
+}
+
+
+// v3.109 : garde Apps Script « chaud » (déclencheur toutes les 5 minutes) pour éviter le premier chargement lent du matin. Ne modifie rien.
+function chaufferPortail() {
+  try { const f = classeur_().getSheetByName(P_TABS.SUIVI); if (f) f.getLastRow(); lireReglages_(); } catch (err) { Logger.log('Chauffe : ' + err.message); }
+}
+function eqChauffeActive_() { return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'chaufferPortail'; }); }
+function eqChauffeRegler_(actif) {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'chaufferPortail') ScriptApp.deleteTrigger(t); });
+  if (actif) ScriptApp.newTrigger('chaufferPortail').timeBased().everyMinutes(5).create();
 }
