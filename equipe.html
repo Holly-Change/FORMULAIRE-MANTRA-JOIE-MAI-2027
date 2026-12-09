@@ -1135,7 +1135,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.105-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.108-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -1503,6 +1503,7 @@ function bplanPanneauAjout(c) {
         bt.appendChild(el('span', 'bplan-personne-nom', b.prenom + ' ' + b.nom));
         bt.appendChild(el('span', 'bplan-personne-info', (b.equipes.indexOf(c.equipe) >= 0 ? c.equipe + ' · ' : '') + b.nb + ' créneau' + (b.nb > 1 ? 'x' : '') + (classe === 'pas-dispo' ? ' · a dit : ' + (b.jours.join(', ') || '?') : '')));
         bt.addEventListener('click', async () => {
+          bt.disabled = true; bt.style.opacity = '.5'; bt.appendChild(el('span', 'bplan-personne-info', ' · ajout…'));   // v3.106 : retour immédiat
           let r = await appelReglages({ op: 'bplan_affecter', creneau: c.id, benevole: b.id });
           if (r && r.a_confirmer) {
             st.className = 'message ko'; st.textContent = r.error + ' ';
@@ -1539,7 +1540,7 @@ function bplanCarte(c) {
   c.benevoles.forEach((id) => {
     const p = el('span', 'bplan-chip', bplanPrenom(id));
     const x = el('button', 'bplan-chip-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Retirer ' + bplanPrenom(id) + ' du créneau');
-    x.addEventListener('click', async () => { const r = await appelReglages({ op: 'bplan_affecter', creneau: c.id, benevole: id, retirer: true }); if (r && r.ok) { bplanDonnees = r; dessinerBPlanning(); } });
+    x.addEventListener('click', async () => { p.style.opacity = '.4'; x.disabled = true; const r = await appelReglages({ op: 'bplan_affecter', creneau: c.id, benevole: id, retirer: true }); if (r && r.ok) { bplanDonnees = r; dessinerBPlanning(); } });
     p.appendChild(x); gens.appendChild(p);
   });
   if (libres > 0) { const a = el('button', 'bplan-ajouter', '+ Ajouter quelqu’un'); a.type = 'button'; a.addEventListener('click', () => { bplanAjout = c.id; bplanEditeur = null; dessinerBPlanning(); }); gens.appendChild(a); }
@@ -2769,10 +2770,71 @@ function blocSousReferentes() {
   dessiner(); bloc.appendChild(st);
   return bloc;
 }
+// v3.107 : « Coller une liste ». Une personne par ligne, nom / email / téléphone dans n'importe quel ordre (tabulations, points-virgules ou espaces).
+// Ajoute à la liste : l'email et le téléphone s'ils existent, sinon le nom. Une personne déjà présente (même email, même téléphone ou même nom) est ignorée.
+function listeCle(ligne) {
+  const l = String(ligne || '').trim(); if (!l) return null;
+  if (l.indexOf('@') >= 0) return { email: l.toLowerCase() };
+  if (/\d/.test(l) && !/[a-zA-ZÀ-ſ]/.test(l)) { const c = l.replace(/\D/g, ''); return c.length >= 9 ? { tel: c.slice(-9) } : null; }
+  const n = motsNom(l); return n && n.split(' ').length >= 2 ? { nom: n } : null;
+}
+function motsNom(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' '); }
+function lignePersonne(brut) {
+  let t = String(brut || '').trim(); if (!t) return null;
+  let email = '', tel = '';
+  const m = /[^\s,;<>]+@[^\s,;<>]+/.exec(t); if (m) { email = m[0].replace(/^[("']+|[)"'.]+$/g, ''); t = t.replace(m[0], ' '); }
+  const ph = /\+?\d[\d .\-\/()]{7,}\d/.exec(t); if (ph && ph[0].replace(/\D/g, '').length >= 9) { tel = ph[0].trim(); t = t.replace(ph[0], ' '); }
+  const nom = t.replace(/[\t;,|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!email && !tel && !(nom && nom.split(' ').length >= 2)) return null;
+  return { email: email, tel: tel, nom: nom };
+}
+// existant : le texte de la liste. colle : le texte collé. Retourne { texte, ajoutees, deja, ignorees }.
+function fusionnerListe(existant, colle) {
+  const lignes = String(existant || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const emails = {}, tels = {}, noms = {};
+  const noter = (k) => { if (!k) return; if (k.email) emails[k.email] = 1; if (k.tel) tels[k.tel] = 1; if (k.nom) noms[k.nom] = 1; };
+  lignes.forEach((l) => noter(listeCle(l)));
+  let ajoutees = 0, deja = 0, ignorees = 0;
+  String(colle || '').split(/\r?\n/).forEach((brut) => {
+    if (!brut.trim()) return;
+    const p = lignePersonne(brut);
+    if (!p) { ignorees++; return; }
+    const ke = p.email ? p.email.toLowerCase() : '', kt = p.tel ? p.tel.replace(/\D/g, '').slice(-9) : '', kn = p.nom && p.nom.split(' ').length >= 2 ? motsNom(p.nom) : '';
+    if ((ke && emails[ke]) || (kt && tels[kt]) || (kn && noms[kn])) { deja++; return; }
+    if (ke) { lignes.push(p.email); emails[ke] = 1; }
+    if (kt) { lignes.push(p.tel); tels[kt] = 1; }
+    if (!ke && !kt) { lignes.push(p.nom); noms[kn] = 1; }
+    else if (kn) noms[kn] = 1;
+    ajoutees++;
+  });
+  return { texte: lignes.join('\n'), ajoutees: ajoutees, deja: deja, ignorees: ignorees };
+}
+// Le bouton et sa zone de collage, sous une liste.
+function boutonCollerListe(champ) {
+  const boite = el('div', 'coller-liste');
+  const bt = el('button', 'btn btn-doux-clair', '📋 Coller une liste'); bt.type = 'button'; bt.dataset.coller = champ.dataset.champ;
+  const zone = el('div', ''); zone.hidden = true;
+  const ta = document.createElement('textarea'); ta.rows = 6; ta.placeholder = 'Colle ici (depuis un Sheet, Excel ou un texte) : une personne par ligne, nom, email et téléphone dans n’importe quel ordre.'; ta.setAttribute('aria-label', 'Liste à coller');
+  const st = el('p', 'compte', ''); st.setAttribute('role', 'status');
+  const ok = el('button', 'btn', 'Ajouter à la liste'); ok.type = 'button';
+  const non = el('button', 'btn btn-doux-clair', 'Fermer'); non.type = 'button';
+  bt.addEventListener('click', () => { zone.hidden = !zone.hidden; if (!zone.hidden) ta.focus(); });
+  non.addEventListener('click', () => { zone.hidden = true; });
+  ok.addEventListener('click', () => {
+    const r = fusionnerListe(champ.value, ta.value);
+    champ.value = r.texte; champ.dispatchEvent(new Event('input', { bubbles: true }));
+    st.textContent = r.ajoutees + ' personne(s) ajoutée(s), ' + r.deja + ' déjà dans la liste.' + (r.ignorees ? ' ' + r.ignorees + ' ligne(s) sans email, téléphone ni nom complet ignorée(s).' : '') + ' Pense à enregistrer.';
+    ta.value = '';
+  });
+  zone.appendChild(ta); zone.appendChild(ok); zone.appendChild(non); zone.appendChild(st);
+  boite.appendChild(bt); boite.appendChild(zone);
+  return boite;
+}
 // v3.105 : la liste dorée / noire est la même pour tout le monde et modifiable par toutes les référentes.
 function blocListes(r) {
-  const li = blocReglages('Liste dorée et liste noire', "Une ligne = un email, OU un téléphone, OU un nom (prénom et nom, dans n'importe quel ordre). Quand l'email, le téléphone ou le nom d'une personne (bénévole, artiste, atelier, participant…) est dans une liste, une étoile (liste dorée) ou un carré noir (liste noire) apparaît à côté de son nom.");
+  const li = blocReglages('Liste dorée et liste noire', "Une ligne = un email, OU un téléphone, OU un nom (prénom et nom, dans n'importe quel ordre). Quand l'email, le téléphone ou le nom d'une personne (bénévole, artiste, atelier, participant…) est dans une liste, une étoile (liste dorée) ou un carré noir (liste noire) apparaît à côté de son nom. La liste noire vaut pour tous les formulaires : ce que la personne envoie passe sur « Refusé », l'email de refus est préparé, tu l'envoies quand tu veux.");
   const bLi = champsEnregistrables(li, [['liste_doree', 'Liste dorée (★)', r.listes.doree, 'un email, un téléphone ou un nom par ligne', 6], ['liste_noire', 'Liste noire (■)', r.listes.noire, 'un email, un téléphone ou un nom par ligne', 6]].concat(r.restreint ? [] : [['emails_de_test', 'Adresses de test (réutilisables sans avertissement ni limite)', r.listes.test, 'une adresse par ligne', 4]]));
+  ['liste_doree', 'liste_noire'].forEach((n) => { const ch = li.querySelector('[data-champ="' + n + '"]'); if (ch && ch.parentNode) ch.parentNode.appendChild(boutonCollerListe(ch)); });
   bLi.id = 'reg-enregistrer-listes'; return li;
 }
 function construireBenevoles(z, r) {
