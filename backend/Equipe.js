@@ -576,13 +576,15 @@ function bplanDe_(id, creneaux) {
   return { creneaux: siens, empreinte: empreinte };
 }
 function bplanDansMesEquipes_(equipe) { return EQ_EQUIPES === null || EQ_EQUIPES.indexOf(String(equipe)) >= 0; }
-function bplanVue_() {
+function bplanVue_(pre) {   // v3.105 : pre = { creneaux, benevoles } déjà lus (évite de relire le Sheet à chaque clic)
+  pre = pre || {};
   const restreint = EQ_EQUIPES !== null;   // une sous-référente ne voit que les créneaux de ses équipes, et pas les emails des bénévoles
-  const creneaux = bplanCreneaux_().filter(function (c) { return bplanDansMesEquipes_(c.equipe); }), benevoles = bplanBenevoles_(), envois = bplanEnvois_();
+  const tous = pre.creneaux || bplanCreneaux_();
+  const creneaux = tous.filter(function (c) { return bplanDansMesEquipes_(c.equipe); }), benevoles = pre.benevoles || bplanBenevoles_(), envois = bplanEnvois_();
   if (restreint) benevoles.forEach(function (b) { delete b.email; });
   const etat = {};
   benevoles.forEach(function (b) {
-    const d = bplanDe_(b.id, bplanCreneaux_()), e = envois[b.id];
+    const d = bplanDe_(b.id, tous), e = envois[b.id];
     b.nb = d.creneaux.length;
     b.mien = d.creneaux.some(function (c) { return bplanDansMesEquipes_(c.equipe); });   // v3.105 : une sous-référente envoie les plannings des bénévoles de ses équipes
     etat[b.id] = !d.creneaux.length ? 'aucun' : (!e ? 'a_envoyer' : (e.empreinte === d.empreinte ? 'envoye' : 'change'));
@@ -625,7 +627,8 @@ function bplanCreneauSupprimer_(id) {
 function bplanAffecter_(d) {
   const creneaux = bplanCreneaux_(), c = creneaux.filter(function (x) { return x.id === clean_(d.creneau); })[0];
   if (!c || !bplanDansMesEquipes_(c.equipe)) return { ok: false, error: 'Créneau introuvable.' };
-  const id = clean_(d.benevole), b = bplanBenevoles_().filter(function (x) { return x.id === id; })[0];
+  const tousBen = bplanBenevoles_();
+  const id = clean_(d.benevole), b = tousBen.filter(function (x) { return x.id === id; })[0];
   if (!b) return { ok: false, error: 'Bénévole introuvable ou pas encore accepté.' };
   let liste = c.benevoles.slice();
   if (d.retirer === true) liste = liste.filter(function (x) { return x !== id; });
@@ -641,7 +644,8 @@ function bplanAffecter_(d) {
     liste.push(id);
   }
   bplanFeuille_().getRange(c._ligne, 8).setNumberFormat('@').setValue(liste.join(', '));
-  return bplanVue_();
+  c.benevoles = liste;
+  return bplanVue_({ creneaux: creneaux, benevoles: tousBen });
 }
 // ---- L'agenda : un fichier .ics avec un rappel une heure avant chaque créneau (le téléphone rappelle, pas besoin d'emails de rappel).
 function bplanIcsTexte_(t) { return String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }

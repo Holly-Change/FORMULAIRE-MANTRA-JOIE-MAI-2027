@@ -671,6 +671,15 @@ function ajouterSuivi_(p, envoyerAccuse) {
     // L'accusé de réception est automatique : il part sans validation humaine.
     const prepare = preparerEmail_(benevole ? 'benevole_recue' : 'recue', lireLigneSuivi_(feuille, numero), false);
     if (prepare.ligneJournal && prepare.statut === 'À envoyer') envoyerLigneJournal_(prepare.ligneJournal);
+    // v3.107 : liste noire globale. Le formulaire passe, l'accusé part, puis la personne passe sur « Refusé » (l'email de refus est PRÉPARÉ, jamais envoyé tout seul).
+    try {
+      if (eqListesBenevoles_().noire.length && eqMarqueBenevole_(p.email, [], eqListesBenevoles_().noire, { tel: p.tel, prenom: p.prenom, nom: p.nom, nomComplet: p.projet }) === 'noire') {
+        const note = 'Liste noire : refusé automatiquement.';
+        const courant = String(feuille.getRange(numero, SUIVI_HEADERS.indexOf('Notes') + 1).getValue() || '');
+        feuille.getRange(numero, SUIVI_HEADERS.indexOf('Notes') + 1).setValue(courant ? courant + '\n' + note : note);
+        changerStatut_(feuille, numero, 'Sélection', 'Refusé');
+      }
+    } catch (errNoire) { Logger.log('Liste noire : ' + errNoire.message); }
   }
 }
 
@@ -1978,7 +1987,7 @@ function recevoirCandidature_(data) {
     let avertissement = '';
     try {
       const invitation = clean_(data.invitation_token) ? invitationPourJeton_(clean_(data.invitation_token)) : null;
-      ajouterSuivi_({ id: data.submission_id, pole: pole, projet: projet, formule: formule, prenom: prenom, nom: nom, email: email, notes: dossier.getUrl(), origine: invitation ? 'Réinvité' : '' }, true);
+      ajouterSuivi_({ id: data.submission_id, pole: pole, projet: projet, formule: formule, prenom: prenom, nom: nom, email: email, tel: telephone, notes: dossier.getUrl(), origine: invitation ? 'Réinvité' : '' }, true);
       if (invitation) { try { invitationMarquerRecue_(invitation); } catch (errInv) { Logger.log('Invitation : ' + errInv.message); } }
     } catch (err) {
       avertissement = String(err && err.message ? err.message : err);
@@ -2247,7 +2256,7 @@ function ecrireColonnesReponses_(onglet, reponses) {
 function ajouterSuiviBenevole_(ligne, urlDossier) {
   const id = String(ligne.submission_id || '');
   if (!id || trouverSuivi_(id)) return;   // déjà là : renvoi après une coupure, on ne double rien
-  ajouterSuivi_({ id: id, pole: POLE_BENEVOLE, projet: ligne.name, formule: 'Individuel', prenom: ligne.first_name, nom: ligne.last_name, email: ligne.email, notes: urlDossier || '' }, true);
+  ajouterSuivi_({ id: id, pole: POLE_BENEVOLE, projet: ligne.name, formule: 'Individuel', prenom: ligne.first_name, nom: ligne.last_name, email: ligne.email, tel: ligne.phone, notes: urlDossier || '' }, true);
 }
 
 
