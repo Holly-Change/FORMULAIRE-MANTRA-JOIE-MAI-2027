@@ -1138,7 +1138,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.113-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.114-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -1297,23 +1297,29 @@ $('form-connexion').addEventListener('submit', async (e) => {
   erreur.textContent = '';
   bouton.disabled = true;
   bouton.textContent = 'Connexion en cours';
+  // v3.114 : la connexion part SEULE (sans la liste), avec une limite de 25 s ; la liste se charge ensuite (30 s, un second essai).
+  // Le bouton est remis en état avant le chargement de la liste : il ne reste jamais bloqué sur « Connexion en cours ».
+  let connecte = false;
   try {
-    const r = await appel({ op: 'login', password: $('mot-de-passe').value });
+    const r = await appel({ op: 'login', password: $('mot-de-passe').value }, 25000);
     if (r.ok && r.token) {
       jeton = r.token;
       try { sessionStorage.setItem(cleStock('equipe_jeton'), jeton); } catch (err) { /* stockage indisponible */ }
       setTimeout(() => { $('mot-de-passe').value = ''; }, 2000);   // pas tout de suite : le navigateur propose d'abord d'enregistrer le mot de passe
       if (r.compte) compte = r.compte;
-      if (compte.doit_changer) montrerChangementCode(); else await charger();
+      connecte = true;
     } else {
       erreur.textContent = r.error || 'Connexion impossible.';
     }
   } catch (err) {
-    erreur.textContent = 'Le serveur ne répond pas. Vérifie ta connexion et réessaie.';
+    erreur.textContent = (err && err.name === 'AbortError')
+      ? 'Le serveur ne répond pas (plus de 25 secondes). Réessaie dans un instant. Si cela continue, ouvre le Portail depuis l’application installée ou dans une fenêtre privée.'
+      : 'Le serveur ne répond pas. Vérifie ta connexion et réessaie.';
   } finally {
     bouton.disabled = false;
     bouton.textContent = 'Se connecter';
   }
+  if (connecte) { if (compte.doit_changer) montrerChangementCode(); else await charger(); }
 });
 
 // Déconnexion complète : le serveur termine la session et la session administrateur, puis la page repart de zéro (aucune donnée de la personne précédente ne reste en mémoire).
@@ -1919,7 +1925,9 @@ async function charger() {
   try {
     const garde = demarrageGarde();
     if (garde) { appliquerDemarrage(garde, false); }
-    const r = await appel({ op: 'demarrage', token: jeton });
+    let r;
+    try { r = await appel({ op: 'demarrage', token: jeton }, 30000); }
+    catch (err1) { r = await appel({ op: 'demarrage', token: jeton }, 30000); }   // v3.114 : limite de 30 s, puis un second essai
     if (r.auth === false) { demarrageOublier(); oublierJeton(); montrerConnexion(r.error || 'Session expirée. Reconnecte-toi.'); return; }
     if (r.doit_changer) { if (r.compte) compte = r.compte; montrerChangementCode(); return; }
     if (!r.ok) {
@@ -1930,12 +1938,13 @@ async function charger() {
     appliquerDemarrage(r, !!garde);
     if (!garde) { /* première ouverture : tout est déjà là */ }
   } catch (err) {
-    if (!demarrageGarde()) montrerConnexion('Impossible de charger les données. Réessaie dans un instant.');
+    if (!demarrageGarde()) montrerConnexion('La liste n’a pas pu être chargée (le serveur ne répond pas). Connecte-toi à nouveau dans un instant.');
   }
 }
 async function chargerAncien() {
   try {
-    const r = await appel({ op: 'list', token: jeton });
+    let r;
+    try { r = await appel({ op: 'list', token: jeton }, 30000); } catch (err1) { r = await appel({ op: 'list', token: jeton }, 30000); }
     if (r.auth === false) { oublierJeton(); montrerConnexion(r.error || 'Session expirée. Reconnecte-toi.'); return; }
     if (r.doit_changer) { if (r.compte) compte = r.compte; montrerChangementCode(); return; }
     if (!r.ok) throw new Error(r.error || 'Erreur');
