@@ -164,6 +164,8 @@ const TEXTES_DEFAUT = [
     "Bonjour {prenom},\n\nVoici ton contrat de bénévolat, en pièce jointe. Lis-le, puis signe-le en le faisant précéder de la mention « Lu et approuvé ».\n\nQuand c'est signé, envoie-le ici (une photo ou un PDF suffit) :\n[Envoyer mon contrat signé]({lien_contrat_benevole})\n\nMerci pour ton énergie 💛\n\nL'équipe du {edition} 🌈"],
 ['benevole_planning', '{edition} • Ton planning de bénévole 📅',
     "Bonjour {prenom},\n\n**Voici ton planning de bénévole** 📅\n\n{planning}\n\nRendez-vous 15 minutes avant chaque créneau.\n\n📎 Le fichier joint ajoute tous tes créneaux à ton agenda (téléphone ou ordinateur), avec un rappel une heure avant.\n§facultatif Groupe WhatsApp des bénévoles : [Rejoindre le groupe]({lien_whatsapp})\n§facultatif Un empêchement ? Écris-nous : {contact_benevoles}\n\nMerci pour ton énergie 💛\n\nL'équipe du {edition} 🌈"],
+  ['completer_pole', '{edition} • Il nous manque quelques informations pour ton dossier',
+    "Bonjour {prenom},\n\nTon dossier « {projet} » est maintenant dans le pôle {pole}, et ce pôle demande quelques informations en plus.\n\n**Il manque :**\n{liste_manquant}\n\nC'est rapide : ton lien personnel ouvre ton dossier et te montre seulement les questions qui manquent.\n\n[Compléter mon dossier]({lien_final})\n\nMerci 💛\nL'équipe du festival"],
   ['benevole_contrat_relance', '{edition} • Il manque ton contrat signé ✍️',
     "Bonjour {prenom},\n\nMerci encore de rejoindre l'équipe des bénévoles 💛\nIl nous manque ton contrat de bénévolat signé.\n\n[Envoyer mon contrat signé]({lien_contrat_benevole})\n\nC'est simple : une photo ou un PDF suffit.\n\nL'équipe du {edition} 🌈"],
 ];
@@ -1335,7 +1337,8 @@ function offrePole_(ligne, pole) {
 function construireEmail_(cle, ligne) {
   const reglages = lireReglages_();
   const estBenevole = ligne['Pôle'] === POLE_BENEVOLE;
-  const modele = (!estBenevole && lireTextesPole_()[ligne['Pôle'] + '|' + cle]) || lireTextes_()[cle];
+  let modele = (!estBenevole && lireTextesPole_()[ligne['Pôle'] + '|' + cle]) || lireTextes_()[cle];
+  if (!modele && cle === 'completer_pole') { try { completerTextes_(classeur_().getSheetByName(P_TABS.TEXTES)); memoVider_(); modele = lireTextes_()[cle]; } catch (errSeme) { /* signalé ci-dessous */ } }   // v3.116 : le modèle est ajouté tout seul s'il manque
   if (!modele) return { erreur: 'Modèle introuvable : ' + cle };
   const pole = estBenevole
     ? { trouve: true, payant: '', montant: '', montant_duo: '', lien: '', referent: '', email_referent: String(reglages.email_benevoles || '').trim(), conditions: '' }
@@ -1347,7 +1350,7 @@ function construireEmail_(cle, ligne) {
   const payant = String(pole.payant || '').toUpperCase() === 'OUI';
   const duo = String(ligne['Formule'] || '').trim() === 'Duo';
   // Email d'acceptation : lien personnel du dossier final (le code partagé n'est ajouté que s'il est encore accepté).
-  const lienPerso = (cle === 'acceptee' && !estBenevole && ligne['id']) ? lienFinalPour_(ligne['id'], reglages.lien_formulaire_final) : '';
+  const lienPerso = ((cle === 'acceptee' || cle === 'completer_pole') && !estBenevole && ligne['id']) ? lienFinalPour_(ligne['id'], reglages.lien_formulaire_final) : '';
   const codeAcces = (lienPerso && String(reglages.code_partage_actif || 'OUI').trim().toUpperCase() === 'NON') ? '' : ACCESS_CODE;
   const vars = {
     prenom: ligne['Prénom'], projet: ligne['Projet'], pole: nomAffiche_(ligne['Pôle']), email: ligne['Email'],
@@ -1357,6 +1360,7 @@ function construireEmail_(cle, ligne) {
     edition: reglages.edition || FESTIVAL, lien_final: lienPerso || reglages.lien_formulaire_final, code_acces: codeAcces,
     date_limite: reglages.date_limite_dossier, date_reponses: reglages.date_reponses,
     interventions_retenues: interventionsRetenues_(ligne),
+    liste_manquant: cle === 'completer_pole' ? listeManquantTexte_(ligne) : '',
     lien_modif_invite: (cle === 'final_recu' && !estBenevole && ligne['id'] && ['Artiste', 'Atelier'].indexOf(String(ligne['Pôle'])) >= 0) ? lienFinalPour_(ligne['id'], reglages.lien_formulaire_final) : '',
     lien_contrat_benevole: estBenevole ? lienContratBenevole_(ligne['id'], reglages.lien_formulaire_final) : '',
     lien_faq: reglages.lien_faq, lien_infos_pratiques: reglages.lien_infos_pratiques, lien_whatsapp: estBenevole ? reglages.lien_whatsapp_benevoles : (pole.whatsapp || reglages.lien_whatsapp),
@@ -3050,8 +3054,115 @@ function dossierRecuResume_(d) {
   } catch (errPh) { Logger.log('Résumé reçu : photos : ' + errPh.message); }
   const lim = limiteModifAccueil_(d.pole);
   return { date: String(ligne.timestamp || ''), photos: photos, items: items, accueil: String(ligne.accueil || ''), accueil_data: donnees, volants_manquant: d.pole === 'Artiste' && !String(ligne.flying_musicians || '').trim(), modifiable: ['Artiste', 'Atelier'].indexOf(d.pole) >= 0 && !lim.passee, limite: lim.texte, pole_accueil: ['Artiste', 'Atelier'].indexOf(d.pole) >= 0,
-    contenu: contenuResume_(d, ligne, lim, photos) };
+    contenu: contenuResume_(d, ligne, lim, photos),
+    a_completer: (contenuModifiable_(d.pole) && aCompleterActif_(d.id)) ? champsAcompleter_(d.pole, ligne) : [] };
 }
+// =====================================================================
+// 24. CHANGER DE PÔLE : ce qui passe, ce qui manque, compléter avec son lien personnel (v3.116)
+// =====================================================================
+// Les informations du dossier final demandées par pôle (le formulaire final pose ces questions) : une réponse vide = « à compléter ».
+const CHAMPS_FINAL = {
+  title_pro: { label: 'Ton titre ou ton activité', type: 'text' },
+  artist_type: { label: 'Type d’artiste', type: 'type_artiste' },
+  duration: { label: 'Durée de la prestation', type: 'text' },
+  people_on_stage: { label: 'Nombre de personnes sur scène', type: 'number' },
+  sound_connections: { label: 'Instruments, micros ou appareils à brancher à la sonorisation', type: 'textarea' },
+  workshop_duration: { label: 'Durée de l’atelier', type: 'text' },
+  workshop_capacity: { label: 'Participants maximum', type: 'number' },
+  workshop_audio: { label: 'Micro / enceinte du festival', type: 'select', options: ['Non', 'Oui, un micro'] },
+  workshop_electricity: { label: 'Électricité : appareils (écris « Non » si tu n’en as pas besoin)', type: 'textarea' },
+  stand_width_m: { label: 'Largeur du stand (en m)', type: 'number' },
+  stand_depth_m: { label: 'Profondeur du stand (en m)', type: 'number' },
+  stand_electricity: { label: 'Électricité : appareils (écris « Non » si tu n’en as pas besoin)', type: 'textarea' },
+  member_1_name: { label: 'Une personne du groupe : prénom et nom', type: 'text' },
+  member_1_bio: { label: 'Une personne du groupe : bio', type: 'textarea' }
+};
+const REQUIS_POLE = {
+  'Artiste': ['artist_type', 'duration', 'people_on_stage', 'sound_connections', 'member_1_name', 'member_1_bio'],
+  'Atelier': ['title_pro', 'workshop_duration', 'workshop_capacity', 'workshop_audio', 'workshop_electricity', 'member_1_name', 'member_1_bio'],
+  "L'Antre deux mondes": ['title_pro', 'stand_width_m', 'stand_depth_m', 'stand_electricity', 'member_1_name', 'member_1_bio'],
+  'Bien-être': ['title_pro', 'stand_width_m', 'stand_depth_m', 'stand_electricity'],
+  'Artisan': ['title_pro', 'stand_width_m', 'stand_depth_m', 'stand_electricity'],
+  'Stand / Miam Miam': ['title_pro', 'stand_width_m', 'stand_depth_m', 'stand_electricity'],
+  'Autre': ['title_pro', 'stand_width_m', 'stand_depth_m', 'stand_electricity']
+};
+const IGNORER_CHANGEMENT_POLE = ['category', 'submission_id', 'timestamp', 'drive_folder', 'media_folder', 'document_url', 'seo_title', 'post_excerpt', 'slug', 'consent', 'accueil', 'accueil_data'];
+function valeurVide_(v) { return v === undefined || v === null || String(v).trim() === ''; }
+// Questions du nouveau pôle sans réponse dans cette ligne (dans l'ordre du formulaire).
+function champsAcompleter_(pole, ligne) {
+  const cles = columnsFor_(TABS[pole]).map(function (c) { return c.key; });
+  return (REQUIS_POLE[pole] || []).filter(function (k) { return cles.indexOf(k) >= 0 && valeurVide_(ligne[k]); }).map(function (k) {
+    const f = CHAMPS_FINAL[k]; return { cle: k, label: f.label, type: f.type, options: f.options || null };
+  });
+}
+function apercuChangementPole_(ligne, avant, nouveau) {
+  const colsApres = columnsFor_(TABS[nouveau]), colsAvant = columnsFor_(TABS[avant]);
+  const clesApres = colsApres.map(function (c) { return c.key; });
+  const passe = {};
+  clesApres.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(ligne, k)) passe[k] = ligne[k]; });
+  const perdus = [];
+  colsAvant.forEach(function (c) {
+    if (clesApres.indexOf(c.key) >= 0 || IGNORER_CHANGEMENT_POLE.indexOf(c.key) >= 0 || valeurVide_(ligne[c.key])) return;
+    perdus.push({ cle: c.key, label: c.label, valeur: ligne[c.key] });
+  });
+  const manque = champsAcompleter_(nouveau, passe);
+  return { passe: passe, perdus: perdus, manque: manque };
+}
+// Liste à puces des questions manquantes pour l'email « completer_pole ».
+// Les questions à compléter ne s'affichent que si la référente a déplacé le dossier (Suivi « Dossier final » = À compléter).
+function aCompleterActif_(id) { const s = trouverSuivi_(id); return !!s && String(s['Dossier final']) === 'À compléter'; }
+function listeManquantTexte_(ligneSuivi) {
+  try {
+    const pole = String(ligneSuivi['Pôle']), l = existingRow_(classeur_(), TABS[pole], ligneSuivi['id']);
+    return l ? champsAcompleter_(pole, l).map(function (m) { return '• ' + m.label; }).join('\n') : '';
+  } catch (err) { return ''; }
+}
+// La personne complète, avec son lien personnel, les questions qui manquent pour son nouveau pôle.
+function completerDossier_(data) {
+  const d = dossierPourJeton_(clean_(data.token));
+  if (!d) throw new Error("Ce lien n'est plus valide. Demande un nouveau lien à ta référente.");
+  if (!contenuModifiable_(d.pole)) throw new Error('Rien à compléter pour ton pôle. Écris à ta référente.');
+  const tab = TABS[d.pole], classeur = classeur_();
+  const ligne = existingRow_(classeur, tab, d.id);
+  if (!ligne) throw new Error("Ton dossier final n'est pas encore reçu : remplis-le d'abord.");
+  const manque = aCompleterActif_(d.id) ? champsAcompleter_(d.pole, ligne) : [];
+  if (!manque.length) throw new Error('Il n’y a plus rien à compléter. Merci !');
+  const valeurs = (data.valeurs && typeof data.valeurs === 'object') ? data.valeurs : {};
+  const maj = { submission_id: d.id }, changements = [];
+  manque.forEach(function (m) {
+    let v = clean_(valeurs[m.cle]).slice(0, m.type === 'textarea' ? 3000 : 300);
+    if (!v) throw new Error('Réponds à : ' + m.label);
+    if (m.type === 'select' && m.options.indexOf(v) < 0) throw new Error('Choisis une réponse pour : ' + m.label);
+    if (m.type === 'number') {
+      const n = parseFloat(v.replace(',', '.'));
+      if (!(n > 0)) throw new Error('Écris un nombre pour : ' + m.label);
+      v = String(n);
+    }
+    maj[m.cle] = v; changements.push([m.label, '', v]);
+  });
+  const verrou = LockService.getScriptLock();
+  verrou.waitLock(25000);
+  let documentUrl = '';
+  try {
+    updateExisting_(classeur, tab, maj);
+    const f = creerOnglet_(classeur, ONGLET_MODIFS, ['Date', 'Id', 'Pôle', 'Projet', 'Champ', 'Avant', 'Après', 'Par'], []);
+    const quand = Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm');
+    changements.forEach(function (c) { f.appendRow([quand, String(d.id), String(d.pole), String(d.projet || ''), c[0], c[1], c[2], 'Participant']); });
+    const fraiche = existingRow_(classeur, tab, d.id);
+    try { documentUrl = createSummary_(folderFromUrl_(fraiche.drive_folder), fraiche, null, classeur, tab) || ''; } catch (errDoc) { Logger.log('Compléter : fiche : ' + errDoc.message); }
+    if (documentUrl && documentUrl !== String(ligne.document_url || '')) {
+      updateExisting_(classeur, tab, { submission_id: d.id, document_url: documentUrl });
+      try { updateExisting_(classeur, 'Toutes les inscriptions', { submission_id: d.id, document_url: documentUrl }); } catch (errD) { /* rien */ }
+    }
+    // « Dossier final » repasse à « Reçu » une fois tout complété (cellule écrite par le script : aucun email n'est déclenché)
+    const suivi = trouverSuivi_(d.id);
+    if (suivi && String(suivi['Dossier final']) === 'À compléter' && !champsAcompleter_(d.pole, fraiche).length) feuilleSuivi_().getRange(suivi._row, SUIVI_HEADERS.indexOf('Dossier final') + 1).setValue('Reçu');
+  } finally { verrou.releaseLock(); }
+  memoVider_();
+  try { prevenirReferenteContenu_(d, changements, documentUrl || String(ligne.document_url || '')); } catch (errMail) { Logger.log('Compléter : email référente : ' + errMail.message); }
+  return { ok: true, date: Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm'), recu: dossierRecuResume_(d) };
+}
+
 // =====================================================================
 // 23. MODIFIER SES TEXTES ET SES PHOTOS (v3.111)
 // Après l'envoi du dossier final, la personne change ses textes et ses photos avec son lien personnel, jusqu'à la même date limite

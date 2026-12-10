@@ -111,7 +111,7 @@ function clesDeEdition_(props, prefixes) {
   });
 }
 
-const VERSION = 'v3.114-2027';
+const VERSION = 'v3.116-2027';
 
 const CATEGORIES = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 
@@ -478,7 +478,7 @@ function onEdit(e) {
   } catch (err) { /* sans effet : le cache expire seul au bout de quelques minutes */ }
 }
 // Les demandes qui ne font que LIRE ne vident pas le cache ; toutes les autres le vident (par prudence, une demande inconnue est une écriture).
-const OPS_LECTURE = ['list', 'demarrage', 'login', 'logout', 'admin_login', 'admin_lire', 'list_benevoles', 'list_participants', 'bplan_lire', 'comptes_lire', 'corbeille_lire', 'editions_lire', 'email_exemple', 'expediteur_lire', 'iban_lire', 'invitations_lister', 'licence_lire', 'lieux_lire', 'options_lire', 'planning_lire', 'quota_lire', 'reglages_lire', 'sauvegardes_lire', 'sousref_lire', 'stats', 'stats_detail', 'status', 'version', 'photos_list', 'photo', 'photo_hd', 'fiche_pdf', 'fichier_ouvrir'];
+const OPS_LECTURE = ['list', 'demarrage', 'login', 'logout', 'admin_login', 'admin_lire', 'list_benevoles', 'list_participants', 'bplan_lire', 'comptes_lire', 'corbeille_lire', 'editions_lire', 'email_exemple', 'expediteur_lire', 'iban_lire', 'invitations_lister', 'licence_lire', 'lieux_lire', 'options_lire', 'pole_apercu', 'planning_lire', 'quota_lire', 'reglages_lire', 'sauvegardes_lire', 'sousref_lire', 'stats', 'stats_detail', 'status', 'version', 'photos_list', 'photo', 'photo_hd', 'fiche_pdf', 'fichier_ouvrir'];
 function requeteLecture_(e) {
   try {
     const d = JSON.parse(e.postData.contents);
@@ -537,6 +537,7 @@ function doPostInterne_(e) {
     if (data.kind === 'dossier_brouillon') { stage = 'brouillon'; return json_(brouillonDossier_(data)); }
     if (data.kind === 'dossier_modifier_volants') { stage = 'modif-volants'; return json_(modifierVolantsDossier_(data)); }
     if (data.kind === 'dossier_modifier_accueil') { stage = 'modif-accueil'; return json_(modifierAccueilDossier_(data)); }
+    if (data.kind === 'dossier_completer') { stage = 'completer'; return json_(completerDossier_(data)); }   // v3.116
     if (data.kind === 'dossier_modifier_contenu') { stage = 'modif-contenu'; return json_(modifierContenuDossier_(data)); }   // v3.111
     if (data.kind === 'dossier_fichier') { stage = 'envoi-temporaire'; return json_(envoiTemporaireEcrire_(data)); }
     if (data.kind === 'dossier_fichier_retirer') { stage = 'envoi-temporaire'; return json_(envoiTemporaireRetirer_(data)); }

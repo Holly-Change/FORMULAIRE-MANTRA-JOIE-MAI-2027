@@ -379,7 +379,7 @@ function eqPoleDe_(op, data) {
   if ((op === 'photos_list' || op === 'photo' || op === 'photo_hd') && type === 'benevole') return 'Bénévoles';
   if (op === 'creer_suivi' && genre === 'participant') return eqPoleDeOnglet_(tab);
   if (op === 'creer_suivi' && genre === 'benevole') return 'Bénévoles';
-  if (op === 'accueil_modifier' || op === 'profil_corbeille' || op === 'dossier_lien_equipe') return eqPoleDePersonne_(id);
+  if (op === 'accueil_modifier' || op === 'profil_corbeille' || op === 'dossier_lien_equipe' || op === 'pole_changer' || op === 'pole_apercu') return eqPoleDePersonne_(id);
   if (!eqIdValide_(id)) return '';
   const s = trouverSuivi_(id);
   if (s) return eqPoleNom_(s['Pôle']);
@@ -395,6 +395,142 @@ function eqPoleDe_(op, data) {
 // Le pôle d'une personne d'après son id : suivi, candidature, puis les onglets des participants et des bénévoles. Vide si inconnue (refusé pour une référente).
 // v3.82 : « Remplir le dossier à sa place » : le lien personnel de la personne (avec ?par=equipe), pour que la référente remplisse le formulaire des artistes qui envoient un dossier au lieu du formulaire.
 // Le droit suit la règle du pôle (eqPermission_). Le lien ne marche que pour une candidature acceptée.
+// v3.116 : « Changer de pôle » sur une fiche de candidature OU de participant. Les infos communes passent telles quelles ; celles qui n'existent pas dans le
+// nouveau pôle vont dans une note (Suivi) ; le Suivi et le dossier Drive suivent. Rien n'est supprimé (la ligne d'origine est gardée dans « Changements de pôle »).
+// Si des infos manquent pour le nouveau pôle : un email est PRÉPARÉ (jamais envoyé seul) et le lien personnel montre les questions manquantes.
+// Permission : l'organisatrice principale, ou une référente du pôle d'origine (eqPermission_ regarde le pôle d'origine).
+function eqPoleContexte_(id, nouveau) {
+  if (!eqIdValide_(id)) return { erreur: 'Personne inconnue.' };
+  nouveau = String(nouveau || '').trim();
+  if (CATEGORIES.indexOf(nouveau) < 0) return { erreur: 'Choisis le nouveau pôle dans la liste.' };
+  const suivi = trouverSuivi_(id);
+  if (!suivi) return { erreur: 'Cette fiche est absente de Suivi. Menu Portail du Sheet : Créer les lignes Suivi manquantes.' };
+  const classeur = classeur_();
+  let ongletAvant = '', ligne = null;
+  const onglets = eqOngletsParticipants_();
+  for (let k = 0; k < onglets.length && !ligne; k++) {
+    const l = existingRow_(classeur, onglets[k], id);
+    if (l) { ongletAvant = onglets[k]; ligne = l; }
+  }
+  const genre = ligne ? 'participant' : 'candidature';
+  const avant = ligne ? Object.keys(TABS).filter(function (c) { return TABS[c] === ongletAvant; })[0] : String(suivi['Pôle'] || '');
+  if (CATEGORIES.indexOf(avant) < 0) return { erreur: 'Cette fiche n’est pas celle d’un pôle de candidature : le pôle ne se change pas ici.' };
+  if (avant === nouveau) return { erreur: 'Cette personne est déjà dans le pôle « ' + nouveau + ' ».' };
+  if (genre === 'candidature' && ['', 'Non reçu'].indexOf(String(suivi['Dossier final'] || '')) < 0) return { erreur: 'Le dossier final est déjà reçu, mais sa ligne est introuvable dans les onglets des pôles. Écris à l’organisatrice principale.' };
+  return { id: id, nouveau: nouveau, avant: avant, genre: genre, suivi: suivi, ligne: ligne, ongletAvant: ongletAvant, ongletApres: TABS[nouveau], classeur: classeur };
+}
+// Ce qui passe, ce qui va dans la note, ce qui manquera dans le nouveau pôle (pour un participant). Une candidature n'a pas encore de dossier final : rien ne manque.
+function eqPoleApercu_(id, nouveau) {
+  const c = eqPoleContexte_(id, nouveau);
+  if (c.erreur) return { ok: false, error: c.erreur };
+  const r = { ok: true, genre: c.genre, avant: c.avant, nouveau: c.nouveau, manque: [], perdus: [], email: false };
+  if (c.genre === 'participant') {
+    const ap = apercuChangementPole_(c.ligne, c.avant, c.nouveau);
+    r.manque = ap.manque.map(function (m) { return { cle: m.cle, label: m.label }; });
+    r.perdus = ap.perdus.map(function (p) { return { label: p.label, valeur: String(p.valeur).length > 160 ? String(p.valeur).slice(0, 160) + '…' : String(p.valeur) }; });
+    r.email = r.manque.length > 0;
+  }
+  return r;
+}
+function eqPoleChanger_(id, nouveau, sess) {
+  const c = eqPoleContexte_(id, nouveau);
+  if (c.erreur) return { ok: false, error: c.erreur };
+  nouveau = c.nouveau; const avant = c.avant, classeur = c.classeur, suivi = c.suivi;
+  const par = String((sess && sess.nom) || 'Équipe');
+  const quand = Utilisateurs_formatDate_();
+  const verrou = LockService.getScriptLock();
+  verrou.waitLock(25000);
+  let manque = [], perdus = [], avertissement = '', dossierDeplace = false, email = '';
+  try {
+    const feuilleS = feuilleSuivi_();
+    // ---- participant : la ligne passe d'un onglet à l'autre, la ligne d'origine est gardée dans « Changements de pôle »
+    if (c.genre === 'participant') {
+      const ap = apercuChangementPole_(c.ligne, avant, nouveau);
+      manque = ap.manque; perdus = ap.perdus;
+      const archive = creerOnglet_(classeur, 'Changements de pôle', ['Date', 'Id', 'Ancien pôle', 'Nouveau pôle', 'Par', 'Ligne d’origine (JSON)'], []);
+      archive.appendRow([quand, String(id), avant, nouveau, par, JSON.stringify(c.ligne).slice(0, 45000)]);
+      const neuf = {}; Object.keys(ap.passe).forEach(function (k) { neuf[k] = ap.passe[k]; });
+      neuf.category = nouveau; neuf.submission_id = id;
+      updateExisting_(classeur, c.ongletApres, neuf);
+      const ancien = classeur.getSheetByName(c.ongletAvant);
+      const colRef = columnsFor_(c.ongletAvant).findIndex(function (k) { return k.key === 'submission_id'; }) + 1;
+      const refs = ancien.getRange(2, colRef, Math.max(1, ancien.getLastRow() - 1), 1).getValues();
+      for (let i = refs.length - 1; i >= 0; i--) if (refs[i][0] === id) { ancien.deleteRow(i + 2); break; }
+      try { updateExisting_(classeur, 'Toutes les inscriptions', { submission_id: id, category: nouveau }); } catch (errToutes) { Logger.log('Changer de pôle : Toutes les inscriptions : ' + errToutes.message); }
+    }
+    // ---- Suivi : pôle, note, « Dossier final » à compléter s'il manque des infos
+    feuilleS.getRange(suivi._row, SUIVI_HEADERS.indexOf('Pôle') + 1).setValue(nouveau);
+    let note = 'Changement de pôle : ' + avant + ' → ' + nouveau + ' (' + quand + ', par ' + par + ').';
+    if (perdus.length) note += ' Infos sans équivalent dans le nouveau pôle : ' + perdus.map(function (p) { return p.label + ' : ' + String(p.valeur).replace(/\s+/g, ' ').slice(0, 300); }).join(' ; ') + '.';
+    if (manque.length) note += ' À compléter : ' + manque.map(function (m) { return m.label; }).join(', ') + '.';
+    const notes = String(suivi['Notes'] || '');
+    feuilleS.getRange(suivi._row, SUIVI_HEADERS.indexOf('Notes') + 1).setValue((notes ? notes + '\n' : '') + note);
+    if (manque.length) feuilleS.getRange(suivi._row, SUIVI_HEADERS.indexOf('Dossier final') + 1).setValue('À compléter');
+    // ---- Candidatures + dossier de candidature
+    const cand = classeur.getSheetByName(P_TABS.CANDIDATURES);
+    let urlCandidature = '';
+    if (cand && cand.getLastRow() >= 2) {
+      const H = CANDIDATURES_HEADERS, l = cand.getRange(2, 1, cand.getLastRow() - 1, H.length).getValues();
+      for (let i = 0; i < l.length; i++) {
+        if (String(l[i][H.indexOf('id')]) !== id) continue;
+        cand.getRange(i + 2, H.indexOf('Pôle') + 1).setValue(nouveau);
+        urlCandidature = String(l[i][H.indexOf('Dossier Drive')] || '');
+        break;
+      }
+    }
+    // ---- Drive : rien n'est supprimé, les dossiers sont déplacés (et leur nom, qui commence par le pôle, mis à jour)
+    const nomSur = function (p) { return p.replace(/[\\\/:*?"<>|]/g, '-'); };
+    const deplacer = function (url, parent) {
+      const m = /\/folders\/([^/?#]+)/.exec(String(url || ''));
+      if (!m) return false;
+      const dossier = DriveApp.getFolderById(m[1]);
+      dossier.moveTo(parent);
+      const nom = dossier.getName(), pref1 = nomSur(avant) + ' - ', pref2 = avant + ' - ';
+      if (nom.indexOf(pref1) === 0) dossier.setName(nomSur(nouveau) + ' - ' + nom.slice(pref1.length));
+      else if (nom.indexOf(pref2) === 0) dossier.setName(nomSur(nouveau) + ' - ' + nom.slice(pref2.length));
+      return true;
+    };
+    try {
+      if (c.genre === 'participant') {
+        const ligneNeuve = existingRow_(classeur, c.ongletApres, id);
+        dossierDeplace = deplacer(ligneNeuve && ligneNeuve.drive_folder, categoryFolder_(racineEdition_(), nouveau));
+        if (urlCandidature) deplacer(urlCandidature, subfolder_(subfolder_(racineEdition_(), 'Candidatures'), nomSur(nouveau)));
+      } else {
+        const m = /\/folders\/([^/?#]+)/.exec(urlCandidature) ? urlCandidature : String(suivi['Notes'] || '');
+        dossierDeplace = deplacer(m, subfolder_(subfolder_(racineEdition_(), 'Candidatures'), nomSur(nouveau)));
+        if (!dossierDeplace) avertissement = 'Aucun dossier Drive trouvé : Candidatures et Suivi sont changés, pas de dossier à déplacer.';
+      }
+    } catch (errDrive) { avertissement = 'Pôle changé dans les onglets, mais un dossier Drive n’a pas pu être déplacé : ' + errDrive.message; }
+    // ---- fiche Google Doc du participant refaite (le pôle a changé)
+    if (c.genre === 'participant') {
+      try {
+        const fraiche = existingRow_(classeur, c.ongletApres, id), dossierP = folderFromUrl_(fraiche.drive_folder);
+        const url = createSummary_(dossierP, fraiche, null, classeur, c.ongletApres);
+        if (url && url !== String(fraiche.document_url || '')) {
+          updateExisting_(classeur, c.ongletApres, { submission_id: id, document_url: url });
+          try { updateExisting_(classeur, 'Toutes les inscriptions', { submission_id: id, document_url: url }); } catch (errD) { /* rien */ }
+        }
+      } catch (errFiche) { avertissement = (avertissement ? avertissement + ' ' : '') + 'La fiche n’a pas pu être refaite : ' + errFiche.message; }
+    }
+    // ---- journal des modifications : Champ = Pôle, avant, après, qui, date
+    const modifs = creerOnglet_(classeur, ONGLET_MODIFS, ['Date', 'Id', 'Pôle', 'Projet', 'Champ', 'Avant', 'Après', 'Par'], []);
+    modifs.appendRow([quand, String(id), nouveau, String(suivi['Projet'] || ''), 'Pôle', avant, nouveau, par]);
+    if (perdus.length) modifs.appendRow([quand, String(id), nouveau, String(suivi['Projet'] || ''), 'Infos passées en note', perdus.map(function (p) { return p.label; }).join(', '), 'Note dans Suivi', par]);
+    if (manque.length) modifs.appendRow([quand, String(id), nouveau, String(suivi['Projet'] || ''), 'Infos à compléter', '', manque.map(function (m) { return m.label; }).join(', '), par]);
+  } finally { verrou.releaseLock(); }
+  memoVider_();
+  // ---- email PRÉPARÉ (jamais envoyé seul) pour demander de compléter avec le lien personnel ; rien s'il ne manque rien
+  if (manque.length) {
+    try {
+      const apres = trouverSuivi_(id);
+      const prep = preparerEmail_('completer_pole', apres, false);
+      email = (prep && prep.erreur) ? ('Email non préparé : ' + prep.erreur) : 'préparé';
+      if (prep && prep.erreur) avertissement = (avertissement ? avertissement + ' ' : '') + 'Email non préparé : ' + prep.erreur;
+    } catch (errMail) { avertissement = (avertissement ? avertissement + ' ' : '') + 'Email non préparé : ' + errMail.message; }
+  }
+  return { ok: true, pole: nouveau, avant: avant, genre: c.genre, dossier_deplace: dossierDeplace, manque: manque.map(function (m) { return m.label; }), perdus: perdus.map(function (p) { return p.label; }), email_prepare: email === 'préparé', avertissement: avertissement };
+}
+function Utilisateurs_formatDate_() { return Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm'); }
 function eqDossierLienEquipe_(id) {
   if (!eqIdValide_(id)) return { ok: false, error: 'Personne inconnue.' };
   const base = String(lireReglages_().lien_formulaire_final || '').trim();
@@ -444,7 +580,7 @@ function eqPermission_(sess, op, data) {
   if (op === 'email_exemple' || op === 'email_test_moi' || op === 'formulaires_verifier') return CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux voir que les formulaires de ton pôle.');
   if (op === 'texte_ecrire') return data.pole && CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux modifier que les textes de ton pôle.');
   if (op === 'iban_lire') return null;   // la porte de l'IBAN est plus bas : administrateur uniquement pour une référente
-  const concernes = ['accueil_modifier', 'profil_corbeille', 'dossier_lien_equipe', 'detail', 'status', 'detail_participant', 'detail_benevole', 'benevole_contrat_relancer', 'benevole_pole_definitif', 'intervention_decider', 'creer_suivi', 'photos_list', 'photo', 'photo_hd', 'send_email', 'email_reessayer', 'send_libre', 'fichier_ouvrir', 'contrat_envoyer', 'personne_ajouter', 'contrat_personne_televerser', 'contrat_personne_retirer'];
+  const concernes = ['pole_changer', 'pole_apercu', 'accueil_modifier', 'profil_corbeille', 'dossier_lien_equipe', 'detail', 'status', 'detail_participant', 'detail_benevole', 'benevole_contrat_relancer', 'benevole_pole_definitif', 'intervention_decider', 'creer_suivi', 'photos_list', 'photo', 'photo_hd', 'send_email', 'email_reessayer', 'send_libre', 'fichier_ouvrir', 'contrat_envoyer', 'personne_ajouter', 'contrat_personne_televerser', 'contrat_personne_retirer'];
   if (concernes.indexOf(op) >= 0) return eqPeutPole_(sess, eqPoleDe_(op, data)) ? null : interdit("Cette personne n'est pas dans ton pôle.");
   if (EQ_OPS_ADMIN.indexOf(op) >= 0) return null;   // l'administration a son propre mot de passe
   return interdit();   // tout ce qui n'est pas prévu pour une référente lui est refusé
@@ -899,6 +1035,8 @@ function equipe_(data) {
   if (op === 'fichier_ouvrir') return eqFichierOuvrir_(data);
   if (op === 'fiche_pdf') return eqFichePdf_(data.fiche, data.dossier);
   if (op === 'dossier_lien_equipe') return eqDossierLienEquipe_(clean_(data.id));
+  if (op === 'pole_apercu') return eqPoleApercu_(clean_(data.id), clean_(data.pole));
+  if (op === 'pole_changer') return eqVerrouille_(function () { return eqPoleChanger_(clean_(data.id), clean_(data.pole), sess); });
   if (op === 'accueil_modifier') return eqVerrouille_(function () { return eqAccueilModifier_(clean_(data.id), data.accueil); });
   if (op === 'profil_corbeille') return eqVerrouille_(function () { return eqProfilSupprimer_(clean_(data.id), data.confirmation, { corbeille: true }); });
   if (op === 'benevole_pole_definitif') return eqVerrouille_(function () { return eqPoleDefinitif_(clean_(data.id), data.pole); });
@@ -1057,7 +1195,7 @@ const EQ_DOUBLON = /^(Nom du projet|Ton prénom|Ton nom de famille|Ton email|Ton
 const EQ_PISTES = ['Sélection', 'Dossier final', 'Paiement', 'Confirmation'];
 const EQ_LIBELLES_EMAIL = {
   recue: 'Accusé de réception', acceptee: 'Candidature acceptée', attente: "Liste d'attente",
-  refusee: 'Candidature refusée', final_recu: 'Dossier final reçu', confirmee: 'Participation confirmée', libre: 'Email libre'
+  refusee: 'Candidature refusée', final_recu: 'Dossier final reçu', confirmee: 'Participation confirmée', libre: 'Email libre', completer_pole: 'Informations à compléter (changement de pôle)'
 };
 
 // ---------- v3.91 : musiciens volants (réponses de la candidature copiées dans le dossier, puis question aux autres) ----------
@@ -3058,7 +3196,7 @@ function eqLicenceEcrire_(d) {
 }
 // ---------- Éditions : une édition = son Sheet, son dossier Drive, ses réglages et ses inscriptions. Une édition archivée se lit, elle ne s'écrit plus. ----------
 const EQ_STATUTS_EDITION = ['brouillon', 'ouverte', 'fermee', 'archivee'];
-const EQ_OPS_ECRITURE = ['sousref_creer', 'sousref_modifier', 'sousref_inviter', 'sousref_reinitialiser', 'sousref_supprimer', 'bplan_creneau_ecrire', 'bplan_creneau_supprimer', 'bplan_affecter', 'bplan_envoyer', 'creneau_ecrire', 'creneau_supprimer', 'lieu_ecrire', 'lieu_supprimer', 'info_ecrire', 'info_supprimer', 'contact_ecrire', 'contact_supprimer', 'programme_publier', 'invitations_envoyer', 'status', 'send_email', 'send_libre', 'email_reessayer', 'personne_ajouter', 'creer_suivi', 'pole_ecrire', 'reglages_ecrire', 'texte_ecrire', 'donnees_ecrire', 'contrat_envoyer', 'contrat_personne_retirer', 'contrat_personne_televerser', 'profil_supprimer', 'benevole_pole_definitif', 'intervention_decider', 'benevole_contrat_relancer', 'valeurs_validees_appliquer', 'volants_copier', 'nouvelle_edition', 'sauvegarde_restaurer'];
+const EQ_OPS_ECRITURE = ['pole_changer', 'sousref_creer', 'sousref_modifier', 'sousref_inviter', 'sousref_reinitialiser', 'sousref_supprimer', 'bplan_creneau_ecrire', 'bplan_creneau_supprimer', 'bplan_affecter', 'bplan_envoyer', 'creneau_ecrire', 'creneau_supprimer', 'lieu_ecrire', 'lieu_supprimer', 'info_ecrire', 'info_supprimer', 'contact_ecrire', 'contact_supprimer', 'programme_publier', 'invitations_envoyer', 'status', 'send_email', 'send_libre', 'email_reessayer', 'personne_ajouter', 'creer_suivi', 'pole_ecrire', 'reglages_ecrire', 'texte_ecrire', 'donnees_ecrire', 'contrat_envoyer', 'contrat_personne_retirer', 'contrat_personne_televerser', 'profil_supprimer', 'benevole_pole_definitif', 'intervention_decider', 'benevole_contrat_relancer', 'valeurs_validees_appliquer', 'volants_copier', 'nouvelle_edition', 'sauvegarde_restaurer'];
 function eqEditionsLire_() {
   return { ok: true, courante: edition_().id, defaut: editionParDefaut_().id, editions: editionsLire_().map(function (x) { return { id: x.id, nom: x.nom, statut: x.statut, creee: x.creee || '' }; }) };
 }
