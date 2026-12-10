@@ -66,7 +66,7 @@ function choisirEdition_(id, parDefaut) {
     choisie = liste.filter(function (x) { return x.id === String(id).trim(); })[0];
     if (!choisie) throw new Error('Édition inconnue. Demande un lien à jour.');
   } else choisie = parDefaut === 'ouverte' ? editionParDefaut_() : liste[0];
-  if (!EDITION_COURANTE || EDITION_COURANTE.id !== choisie.id) { EDITION_COURANTE = choisie; memoVider_(); }
+  if (!EDITION_COURANTE || EDITION_COURANTE.id !== choisie.id) { EDITION_COURANTE = choisie; memoDebut_(); }
   return choisie;
 }
 // ---- Options premium : un interrupteur par fonction, au niveau du CLIENT. Elles sont gardées dans les propriétés du script, pas dans un onglet du Sheet :
@@ -82,7 +82,10 @@ const OPTIONS_PREMIUM = [
   { cle: 'rappels_documents', nom: 'Rappels automatiques des documents manquants', construit: false },
   { cle: 'support', nom: 'Support prioritaire (pour mémoire)', construit: false }
 ];
-function optionsLire_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('options') || '{}'); } catch (err) { return {}; } }
+function optionsLire_() {   // v3.113 : lues une seule fois par exécution (les écritures d'options vident MEMO.options)
+  if (MEMO.options === undefined) { try { MEMO.options = JSON.parse(PropertiesService.getScriptProperties().getProperty('options') || '{}'); } catch (err) { MEMO.options = {}; } }
+  return MEMO.options;
+}
 // Une option jamais réglée est ACTIVE : le Portail déjà en service ne perd rien. Chez un nouveau client, on coupe ce qui n'est pas vendu.
 function optionActive_(cle) { const o = optionsLire_(); return o[cle] === undefined ? true : !!o[cle]; }
 function optionsEtat_() { return OPTIONS_PREMIUM.map(function (x) { return { cle: x.cle, nom: x.nom, construit: x.construit, actif: optionActive_(x.cle) }; }); }
@@ -108,7 +111,7 @@ function clesDeEdition_(props, prefixes) {
   });
 }
 
-const VERSION = 'v3.111-2027';
+const VERSION = 'v3.113-2027';
 
 const CATEGORIES = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 
@@ -329,7 +332,7 @@ function docErrorMessage_(label) {
 // =====================================================================
 
 function doGet(e) {
-  EDITION_COURANTE = null; memoVider_();
+  EDITION_COURANTE = null; memoDebut_();
   try { choisirEdition_((e && e.parameter && e.parameter.e) || '', 'ouverte'); } catch (err) { return json_({ ok: false, error: String(err.message || err) }); }
   if (e && e.parameter && e.parameter.action === 'programme') {
     if (portailEnPause_()) return json_({ ok: false, error: 'Ce Portail est en pause. Contacte l’organisation du festival.' });
@@ -408,15 +411,97 @@ function limiterDemandes_(kind, data) {
 // Une seule ouverture du classeur et une seule lecture de chaque onglet de réglages par requête (chaque requête est une exécution neuve :
 // la mémoire est vidée à chaque écriture de réglages et au début de chaque requête).
 let MEMO = {};
-function memoVider_() { MEMO = {}; }
+// Début d'une exécution : on repart d'une mémoire vide, sans toucher au cache partagé. memoVider_ est pour APRÈS une écriture : mémoire et cache partagé.
+function memoDebut_() { MEMO = {}; }
+function memoVider_() { MEMO = {}; try { cacheViderTout_(); } catch (err) { /* le cache expire seul */ } }
 function invaliderConfig_() { memoVider_(); CacheService.getScriptCache().remove(cleProp_('cfg_public')); }
 function classeur_() { return MEMO.classeur || (MEMO.classeur = SpreadsheetApp.openById(edition_().sheetId)); }
 // Copie profonde : celui qui reçoit le résultat peut le modifier sans abîmer la mémoire.
-function memoLire_(cle, lire) { if (MEMO[cle] === undefined) MEMO[cle] = JSON.stringify(lire()); return JSON.parse(MEMO[cle]); }
+// v3.113 : les lectures de réglages, de textes et de pôles passent par un cache court PARTAGÉ entre les requêtes (CacheService) : 5 minutes.
+// Une « génération » dans le cache permet de tout vider d'un coup (cacheViderTout_) : chaque écriture du Portail, chaque formulaire reçu et chaque
+// modification faite à la main dans le Sheet (onEdit) change la génération. Les valeurs trop grandes pour le cache sont simplement relues.
+const MEMO_CACHE_TTL = { reg: 300, txt: 300, txp: 300, poles: 300 };
+const CACHE_GEN_TTL = 21600;
+function cacheGen_() {
+  if (MEMO.__gen) return MEMO.__gen;
+  let g = '';
+  try {
+    const c = CacheService.getScriptCache(), k = cleProp_('gen');
+    g = c.get(k) || '';
+    if (!g) { g = String(Date.now()); c.put(k, g, CACHE_GEN_TTL); }
+  } catch (err) { g = 'x'; }
+  MEMO.__gen = g;
+  return g;
+}
+function cacheViderTout_() {
+  const g = Date.now() + '-' + Math.floor(Math.random() * 1000000);
+  try { CacheService.getScriptCache().put(cleProp_('gen'), g, CACHE_GEN_TTL); } catch (err) { /* cache indisponible : on relit */ }
+  MEMO.__gen = g;
+}
+// Lit dans le cache de cette génération, sinon lit le Sheet et garde le résultat « ttl » secondes. La génération est fixée AVANT la lecture :
+// une lecture lancée avant une écriture range son résultat dans l'ancienne génération, jamais dans la nouvelle.
+function cacheLire_(nom, ttl, lire) {
+  let c = null, cle = '';
+  try {
+    c = CacheService.getScriptCache(); cle = cleProp_('c' + cacheGen_() + '_' + nom);
+    const v = c.get(cle);
+    if (v) {
+      const m = /^#(\d+)#$/.exec(v);   // valeur en plusieurs morceaux (le cache limite chaque valeur à 100 Ko)
+      if (!m) return JSON.parse(v);
+      const cles = []; for (let k = 0; k < Number(m[1]); k++) cles.push(cle + '#' + k);
+      const parts = c.getAll(cles);
+      if (cles.every(function (x) { return parts[x] !== undefined; })) return JSON.parse(cles.map(function (x) { return parts[x]; }).join(''));
+    }
+  } catch (err) { c = null; }
+  const valeur = lire();
+  if (c) {
+    try {
+      const t = JSON.stringify(valeur), TAILLE = 90000;
+      if (t.length <= TAILLE) c.put(cle, t, ttl);
+      else if (t.length <= TAILLE * 12) {
+        const lot = {}; let n = 0;
+        for (let k = 0; k < t.length; k += TAILLE) lot[cle + '#' + (n++)] = t.slice(k, k + TAILLE);
+        lot[cle] = '#' + n + '#';
+        c.putAll(lot, ttl);
+      }
+    } catch (err) { /* cache plein : on relira */ }
+  }
+  return valeur;
+}
+// Une modification faite à la main dans le Sheet vide le cache (déclencheur simple : aucune autorisation nécessaire).
+function onEdit(e) {
+  try {
+    EDITION_COURANTE = null; memoDebut_();
+    const ed = editionsLire_().filter(function (x) { return e && e.source && x.sheetId === e.source.getId(); })[0];
+    if (ed) EDITION_COURANTE = ed;
+    cacheViderTout_();
+  } catch (err) { /* sans effet : le cache expire seul au bout de quelques minutes */ }
+}
+// Les demandes qui ne font que LIRE ne vident pas le cache ; toutes les autres le vident (par prudence, une demande inconnue est une écriture).
+const OPS_LECTURE = ['list', 'demarrage', 'login', 'logout', 'admin_login', 'admin_lire', 'list_benevoles', 'list_participants', 'bplan_lire', 'comptes_lire', 'corbeille_lire', 'editions_lire', 'email_exemple', 'expediteur_lire', 'iban_lire', 'invitations_lister', 'licence_lire', 'lieux_lire', 'options_lire', 'planning_lire', 'quota_lire', 'reglages_lire', 'sauvegardes_lire', 'sousref_lire', 'stats', 'stats_detail', 'status', 'version', 'photos_list', 'photo', 'photo_hd', 'fiche_pdf', 'fichier_ouvrir'];
+function requeteLecture_(e) {
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.kind === 'dossier_lookup' || d.kind === 'invitation_lookup') return true;
+    return d.kind === 'team' && OPS_LECTURE.indexOf(String(d.op)) >= 0;
+  } catch (err) { return false; }
+}
+function memoLire_(cle, lire) {
+  if (MEMO[cle] === undefined) {
+    const ttl = MEMO_CACHE_TTL[cle];
+    MEMO[cle] = JSON.parse(JSON.stringify(ttl ? cacheLire_('m_' + cle, ttl, lire) : lire()));
+  }
+  // v3.113 : l'objet est décodé UNE fois par exécution et partagé (lecture seule) pour les réglages, textes et pôles ; les autres gardent une copie.
+  return MEMO_CACHE_TTL[cle] !== undefined ? MEMO[cle] : JSON.parse(JSON.stringify(MEMO[cle]));
+}
 
 function doPost(e) {
+  const lecture = requeteLecture_(e);
+  try { return doPostInterne_(e); } finally { if (!lecture) { try { cacheViderTout_(); } catch (errCache) { /* le cache expire seul */ } } }
+}
+function doPostInterne_(e) {
   EDITION_COURANTE = null;
-  memoVider_();
+  memoDebut_();
 
   let stage = 'parse';
 

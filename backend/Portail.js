@@ -727,8 +727,9 @@ function messagePrepare_(cle, prepare) {
 // Déclencheur installable : changement d'une cellule dans l'onglet Suivi
 function surSuiviModifie(e) {
   // Le Sheet modifié dit de quelle édition il s'agit (sans cela, une modification dans l'édition 2 serait lue dans l'édition 1).
-  EDITION_COURANTE = null; memoVider_();
+  EDITION_COURANTE = null; memoDebut_();
   try { const ed = editionsLire_().filter(function (x) { return x.sheetId === e.source.getId(); })[0]; if (ed) choisirEdition_(ed.id); } catch (errEd) { Logger.log('Édition du Sheet : ' + errEd.message); }
+  try { cacheViderTout_(); } catch (errCache) { /* le cache expire seul */ }   // v3.113 : une modification à la main vide le cache partagé
   const plage = e.range;
   const feuille = plage.getSheet();
   if (feuille.getName() !== P_TABS.SUIVI || plage.getRow() < 2) return;
@@ -1504,9 +1505,12 @@ function journalValeurs_() {
   MEMO_EXEC.journal = (!j || j.getLastRow() < 2) ? [] : j.getRange(2, 1, j.getLastRow() - 1, JOURNAL_HEADERS.length).getValues();
   return MEMO_EXEC.journal;
 }
-function journalInvalider_() { MEMO_EXEC.journal = null; }
+function journalInvalider_() { MEMO_EXEC.journal = null; MEMO_EXEC.journalLeger = null; }
 // Après nos propres écritures on met le mémo à jour sur place (pas besoin de relire tout le Journal).
 function journalMajMemo_(numero, col, valeurs) {
+  const lg = MEMO_EXEC.journalLeger;   // la version légère (colonnes A à G) suit les mêmes changements
+  if (lg && lg[numero - 2]) valeurs.forEach(function (v, i) { if (col - 1 + i < 7) lg[numero - 2][col - 1 + i] = v; });
+  try { cacheViderTout_(); } catch (errCache) { /* le cache expire seul */ }   // v3.113 : un email préparé, envoyé ou annulé change la liste « à envoyer »
   const m = MEMO_EXEC.journal;
   if (!m || !m[numero - 2]) return;
   valeurs.forEach(function (v, i) { m[numero - 2][col - 1 + i] = v; });
@@ -1668,6 +1672,8 @@ function journal_(ligne, cle, statut, detail, objet, corps) {
   const maintenant = new Date();
   let numero = 0;
   if (journal) { journalAssurerColonnes_(journal); journal.appendRow([maintenant, ligne.id, ligne['Projet'], ligne['Email'], cle, mode, statut, detail || '', objetJournal_(objet), String(corps || '').slice(0, 20000)]); numero = journal.getLastRow(); if (MEMO_EXEC.journal) MEMO_EXEC.journal.push([maintenant, ligne.id, ligne['Projet'], ligne['Email'], cle, mode, statut, detail || '']); }
+  if (MEMO_EXEC.journalLeger) MEMO_EXEC.journalLeger.push([maintenant, ligne.id, ligne['Projet'], ligne['Email'], cle, mode, statut]);
+  try { cacheViderTout_(); } catch (errCache) { /* le cache expire seul */ }   // v3.113
   const suivi = classeur.getSheetByName(P_TABS.SUIVI);
   if (suivi && ligne._row) {
     majDernierEmail_(suivi, ligne._row, cle + ' : ' + statut, maintenant);
@@ -1678,12 +1684,19 @@ function journal_(ligne, cle, statut, detail, objet, corps) {
 // L'objet tel qu'il est parti, sans le préfixe [TEST pour ...] des envois d'essai.
 function objetJournal_(objet) { return String(objet || '').replace(/^\[TEST pour [^\]]*\]\s*/, '').slice(0, 300); }
 
+// v3.113 : le Journal est lu sans le texte des emails (colonnes A à H, voir journalValeurs_), et la liste « en attente » est gardée 30 secondes dans le cache partagé,
+// vidé à chaque écriture du Journal.
 function emailsEnAttente_() {
-  const liste = [];
-  journalValeurs_().forEach(function (l, i) {
-    if (estEnAttente_(l[6])) liste.push({ numero: i + 2, id: l[1], projet: l[2], email: l[3], cle: l[4] });
+  return cacheLire_('attente', 30, function () {
+    let lignes = MEMO_EXEC.journal || MEMO_EXEC.journalLeger;
+    if (!lignes) {
+      const jr = classeur_().getSheetByName(P_TABS.JOURNAL);
+      lignes = MEMO_EXEC.journalLeger = (!jr || jr.getLastRow() < 2) ? [] : jr.getRange(2, 1, jr.getLastRow() - 1, 7).getValues();   // colonnes A à G : sans le texte des emails
+    }
+    const liste = [];
+    lignes.forEach(function (l, i) { if (estEnAttente_(l[6])) liste.push({ numero: i + 2, id: l[1], projet: l[2], email: l[3], cle: l[4] }); });
+    return liste;
   });
-  return liste;
 }
 
 // =====================================================================
@@ -2701,7 +2714,7 @@ function regenererDocuments() {
 }
 // Lancée toute seule par le déclencheur, jusqu'à ce que tout soit refait
 function continuerRegenerationDocuments() {
-  EDITION_COURANTE = null; memoVider_(); choisirEdition_(PropertiesService.getScriptProperties().getProperty('continuation_edition') || '');
+  EDITION_COURANTE = null; memoDebut_(); choisirEdition_(PropertiesService.getScriptProperties().getProperty('continuation_edition') || '');
   regenArreterSuite_();
   const r = regenTraiter_();
   if (r && !r.fini) regenPlanifierSuite_();
@@ -2745,7 +2758,7 @@ function creerProfilsDemo() {
 }
 // Lancée toute seule par le déclencheur, jusqu'à ce que tout soit créé
 function continuerProfilsDemo() {
-  EDITION_COURANTE = null; memoVider_(); choisirEdition_(PropertiesService.getScriptProperties().getProperty('continuation_edition') || '');
+  EDITION_COURANTE = null; memoDebut_(); choisirEdition_(PropertiesService.getScriptProperties().getProperty('continuation_edition') || '');
   demoArreterSuite_();
   const r = demoTraiter_();
   demoMajStatut_(r);

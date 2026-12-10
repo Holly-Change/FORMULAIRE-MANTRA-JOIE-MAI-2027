@@ -974,7 +974,8 @@ function equipe_(data) {
 
 
 // Candidatures + statuts du Suivi, les plus récentes d'abord.
-function eqListe_() {
+function eqListe_() { return cacheLire_('liste', 30, eqListeBrut_); }   // v3.113 : liste gardée 30 s (vidée à chaque écriture)
+function eqListeBrut_() {
   const classeur = classeur_();
   const cand = classeur.getSheetByName(P_TABS.CANDIDATURES);
   const suivi = classeur.getSheetByName(P_TABS.SUIVI);
@@ -990,6 +991,7 @@ function eqListe_() {
   const enAttente = {};
   emailsEnAttente_().forEach(function (m) { enAttente[m.id] = true; });
   const H = CANDIDATURES_HEADERS;
+  const listesMarque = eqListesBenevoles_();   // v3.113 : liste dorée et liste noire lues UNE fois, avant la boucle
   const items = [];
   if (cand && cand.getLastRow() >= 2) {
     cand.getRange(2, 1, cand.getLastRow() - 1, H.length).getValues().forEach(function (v) {
@@ -1004,7 +1006,7 @@ function eqListe_() {
         dossier: String(v[H.indexOf('Dossier Drive')] || ''), fiche: String(v[H.indexOf('Fiche')] || ''),
         selection: s['Sélection'] || '', dossier_final: s['Dossier final'] || '', paiement: s['Paiement'] || '', confirmation: s['Confirmation'] || '',
         alerte: String(s['Alerte'] || ''), email_a_envoyer: !!enAttente[id], origine: String(s['Origine'] || ''),
-        marque: eqMarquePers_(v[H.indexOf('Email')], v[H.indexOf('Téléphone')], v[H.indexOf('Prénom')], v[H.indexOf('Nom')], '')
+        marque: eqMarqueBenevole_(v[H.indexOf('Email')], listesMarque.doree, listesMarque.noire, { tel: v[H.indexOf('Téléphone')], prenom: v[H.indexOf('Prénom')], nom: v[H.indexOf('Nom')], nomComplet: '' })
       });
     });
   }
@@ -1487,7 +1489,9 @@ function eqSuiviLignesBrut_() {
 
 function eqDateTri_(valeur) { const d = dateCellule_(valeur); return d ? d.getTime() : 0; }
 
-function eqListeParticipants_() {
+function eqListeParticipants_() { return cacheLire_('participants', 30, eqListeParticipantsBrut_); }
+function eqListeParticipantsBrut_() {
+  const listesMarque = eqListesBenevoles_();   // v3.113 : lues une seule fois
   const parId = {};
   eqSuiviLignes_().forEach(function (l) { parId[String(l.id)] = l; });
   const enAttente = {};
@@ -1505,7 +1509,7 @@ function eqListeParticipants_() {
         suivi_id: s ? String(s.id) : '', sans_suivi: !s, selection: s ? (s['Sélection'] || '') : '', dossier_final: s ? (s['Dossier final'] || '') : '',
         paiement: s ? (s['Paiement'] || '') : '', confirmation: s ? (s['Confirmation'] || '') : '', alerte: s ? String(s['Alerte'] || '') : '',
         email_a_envoyer: !!enAttente[String(o.submission_id)],
-        marque: eqMarquePers_(o.email, o.phone, o.first_name, o.last_name, o.name)
+        marque: eqMarqueBenevole_(o.email, listesMarque.doree, listesMarque.noire, { tel: o.phone, prenom: o.first_name, nom: o.last_name, nomComplet: o.name })
       });
     });
   });
@@ -1646,7 +1650,8 @@ function eqMarquePers_(email, tel, prenom, nom, complet) {
   const m = eqListesBenevoles_();
   return eqMarqueBenevole_(email, m.doree, m.noire, { tel: tel, prenom: prenom, nom: nom, nomComplet: complet });
 }
-function eqListeBenevoles_() {
+function eqListeBenevoles_() { return cacheLire_('benevoles', 30, eqListeBenevolesBrut_); }
+function eqListeBenevolesBrut_() {
   const parId = {};
   const marques = eqListesBenevoles_();
   eqSuiviLignes_().forEach(function (l) { parId[String(l.id)] = l; });
