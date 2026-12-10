@@ -905,7 +905,7 @@ li .ico-btn img { width: 24px; height: 24px; }
     <p>Mantra Joie 2027. Entre ton code pour voir les candidatures.</p>
     <p class="aide-connexion">Besoin d’aide ? <a href="manual.html" target="_blank" rel="noopener">Ouvrir le manuel</a></p>
     <!-- v3.74 : Chrome ne propose d'enregistrer un mot de passe que s'il y a un champ « identifiant » : celui-ci est invisible et identifie l'édition (un mot de passe par édition, sans mélange) -->
-    <input type="text" id="identifiant-portail" name="username" value="Portail Mantra Joie 2027" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+    <input type="text" id="identifiant-portail" name="username" value="" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
     <label for="mot-de-passe">Mot de passe</label>
     <input id="mot-de-passe" name="password" type="password" autocomplete="current-password" required>
     <button class="btn" type="submit" id="btn-connexion">Se connecter</button>
@@ -1138,7 +1138,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.114-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.116-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -1891,6 +1891,8 @@ async function chargerEditions() {
 // v3.109 : une seule requête « demarrage » (liste, participants, bénévoles, chiffres). La dernière réponse est gardée le temps de la session :
 // elle s'affiche tout de suite à la réouverture, puis se rafraîchit en silence. Effacée à la déconnexion.
 const CLE_DEMARRAGE = cleStock('equipe_demarrage');
+// v3.115 : l'identifiant caché lu par le gestionnaire de mots de passe de Chrome est PROPRE à ce Portail (même site pour tous les Portails : sinon Chrome remplace le mot de passe de l'un par celui de l'autre).
+try { $('identifiant-portail').value = 'Portail Festival · ' + DOSSIER.replace(/\//g, ''); } catch (errId) { /* rien */ }
 function demarrageGarde() {
   try { const t = JSON.parse(sessionStorage.getItem(CLE_DEMARRAGE) || 'null'); return t && t.j === jeton.slice(0, 12) ? t.d : null; } catch (e) { return null; }
 }
@@ -4789,6 +4791,61 @@ function carteAccueil(d) {
   boite.appendChild(modif); boite.appendChild(st); boite.appendChild(zone);
   return boite;
 }
+// v3.116 : carte « Changer de pôle » en bas de chaque fiche (candidature ET participant). On choisit le pôle, on VOIT ce qui manquera, puis on valide.
+const POLES_CANDIDATURE = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
+function blocChangerPole(genre, d) {
+  const c = carte('Changer de pôle'); c.id = 'zone-changer-pole';
+  c.appendChild(el('p', 'meta', 'Les infos communes passent telles quelles. Le suivi et le dossier Drive suivent. Rien n’est supprimé.'));
+  const sel = document.createElement('select'); sel.id = 'changer-pole-choix'; sel.setAttribute('aria-label', 'Nouveau pôle');
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choisir le nouveau pôle'; sel.appendChild(o0);
+  POLES_CANDIDATURE.filter((p) => p !== d.pole).forEach((p) => { const o = document.createElement('option'); o.value = p; o.textContent = p; sel.appendChild(o); });
+  const apercu = el('div', 'changer-pole-apercu'); apercu.setAttribute('aria-live', 'polite');
+  const ok = el('button', 'btn', 'Changer de pôle'); ok.type = 'button'; ok.id = 'changer-pole-valider'; ok.hidden = true;
+  const msg = el('p', 'message'); msg.setAttribute('role', 'status');
+  let choix = '';
+  sel.addEventListener('change', async () => {
+    choix = sel.value; ok.hidden = true; apercu.textContent = ''; msg.textContent = ''; msg.className = 'message';
+    if (!choix) return;
+    apercu.appendChild(roue('Je regarde ce qui manquera…'));
+    let r;
+    try { r = await appel({ op: 'pole_apercu', token: jeton, id: d.id, pole: choix }, 30000); } catch (err) { apercu.textContent = ''; msg.className = 'message ko'; msg.textContent = 'Le serveur ne répond pas. Réessaie.'; return; }
+    if (sessionExpiree(r)) return;
+    apercu.textContent = '';
+    if (choix !== sel.value) return;
+    if (!r.ok) { msg.className = 'message ko'; msg.textContent = r.error || 'Impossible de regarder.'; return; }
+    apercu.appendChild(el('p', '', r.avant + ' → ' + r.nouveau));
+    if (r.genre === 'candidature') apercu.appendChild(el('p', 'meta', 'Candidature : son dossier final n’est pas encore reçu, elle remplira les questions du nouveau pôle à ce moment-là. Rien à compléter maintenant. Aucun email.'));
+    else {
+      if (r.manque.length) {
+        apercu.appendChild(el('p', 'message ko', 'Il manquera dans « ' + r.nouveau + ' » :'));
+        const ul = document.createElement('ul'); r.manque.forEach((m) => ul.appendChild(el('li', '', m.label))); apercu.appendChild(ul);
+        apercu.appendChild(el('p', 'meta', 'Un email sera PRÉPARÉ (jamais envoyé tout seul) pour lui demander de compléter avec son lien personnel : ce lien lui montre seulement ces questions. Tu relis, puis tu envoies.'));
+      } else apercu.appendChild(el('p', 'message ok', 'Rien ne manque dans le nouveau pôle. Aucun email.'));
+      if (r.perdus.length) {
+        apercu.appendChild(el('p', 'meta', 'Sans équivalent dans le nouveau pôle, ces infos vont dans une note (dans le Suivi) :'));
+        const ul2 = document.createElement('ul'); r.perdus.forEach((p) => ul2.appendChild(el('li', '', p.label + ' : ' + p.valeur))); apercu.appendChild(ul2);
+      }
+    }
+    ok.hidden = false;
+  });
+  ok.addEventListener('click', async () => {
+    if (!choix) return;
+    ok.disabled = true; msg.className = 'message'; msg.textContent = 'Changement en cours…';
+    try {
+      const r = await appel({ op: 'pole_changer', token: jeton, id: d.id, pole: choix }, 60000);
+      if (sessionExpiree(r)) return;
+      if (!r.ok) { msg.className = 'message ko'; msg.textContent = r.error || 'Impossible de changer le pôle.'; return; }
+      msg.className = 'message ok';
+      msg.textContent = '✓ Pôle changé : ' + r.avant + ' → ' + r.pole + '.' + (r.email_prepare ? ' Un email est prêt (il n’est pas parti) : ouvre la fiche pour le relire.' : '') + (r.avertissement ? ' ' + r.avertissement : '');
+      ok.hidden = true; sel.disabled = true;
+      demarrageOublier(); participants = null; benevoles = null;
+      setTimeout(() => { charger(); }, 1500);
+    } catch (err) { msg.className = 'message ko'; msg.textContent = 'Le serveur ne répond pas. Vérifie la fiche avant de réessayer.'; }
+    finally { ok.disabled = false; }
+  });
+  c.appendChild(sel); c.appendChild(apercu); c.appendChild(ok); c.appendChild(msg);
+  return c;
+}
 // v3.82 : « Remplir le dossier à sa place » : ouvre le formulaire du dossier final déjà relié à cette personne, pour les artistes qui envoient un dossier (photos, textes) au lieu de remplir le formulaire.
 function blocRemplirAPlace(d, etatFinal) {
   const recu = !!etatFinal && etatFinal !== 'Non reçu';
@@ -5392,6 +5449,7 @@ function dessinerDetail(d, listes, mode) {
     }
     ordre.forEach((bloc) => { if (bloc) zone.appendChild(bloc); });
   }
+  if (genre !== 'benevole' && POLES_CANDIDATURE.indexOf(d.pole) >= 0) zone.appendChild(blocChangerPole(genre, d));   // v3.116
   zone.appendChild(blocCorbeilleProfil(genre, d));      // tout en bas : chaque référente peut mettre à la corbeille (récupérable)
   zone.appendChild(blocSuppressionProfil(genre, d));    // suppression définitive : réservée à l'administrateur
 }
