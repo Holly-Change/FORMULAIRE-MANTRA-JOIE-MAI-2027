@@ -3036,7 +3036,172 @@ function dossierRecuResume_(d) {
     if (ligne.drive_folder) { const ph = findPhotos_(folderFromUrl_(ligne.drive_folder)); photos = { principale: ph.featured || '', galerie: ph.gallery || [], portraits: ph.portraits || [] }; }
   } catch (errPh) { Logger.log('Résumé reçu : photos : ' + errPh.message); }
   const lim = limiteModifAccueil_(d.pole);
-  return { date: String(ligne.timestamp || ''), photos: photos, items: items, accueil: String(ligne.accueil || ''), accueil_data: donnees, volants_manquant: d.pole === 'Artiste' && !String(ligne.flying_musicians || '').trim(), modifiable: ['Artiste', 'Atelier'].indexOf(d.pole) >= 0 && !lim.passee, limite: lim.texte, pole_accueil: ['Artiste', 'Atelier'].indexOf(d.pole) >= 0 };
+  return { date: String(ligne.timestamp || ''), photos: photos, items: items, accueil: String(ligne.accueil || ''), accueil_data: donnees, volants_manquant: d.pole === 'Artiste' && !String(ligne.flying_musicians || '').trim(), modifiable: ['Artiste', 'Atelier'].indexOf(d.pole) >= 0 && !lim.passee, limite: lim.texte, pole_accueil: ['Artiste', 'Atelier'].indexOf(d.pole) >= 0,
+    contenu: contenuResume_(d, ligne, lim, photos) };
+}
+// =====================================================================
+// 23. MODIFIER SES TEXTES ET SES PHOTOS (v3.111)
+// Après l'envoi du dossier final, la personne change ses textes et ses photos avec son lien personnel, jusqu'à la même date limite
+// que l'invité (réglage « modification_invite_limite », réglable par pôle). Rien n'est supprimé : les anciennes photos vont dans
+// « Photos/Anciennes photos ». Chaque changement est noté dans « Modifications dossier » (avant / après), la référente est prévenue,
+// la fiche Google Doc est refaite. Le contrat et les autres documents ne se changent pas ici.
+// =====================================================================
+const MODIF_TEXTES = { post_content: ['Présentation', 5000], subtitle: ['Sous-titre', 200], bio: ['Bio', 5000], instagram: ['Instagram', 300], facebook: ['Facebook', 300], website: ['Site web', 300], other_link: ['Autre lien', 300], video_url: ['Vidéo', 300] };
+const MODIF_GALERIE_MAX = 6;
+const MODIF_MEMBRES_MAX = 8;
+function contenuModifiable_(pole) { return !!TABS[pole] && pole !== 'Bénévole' && CATEGORIES.indexOf(pole) >= 0; }
+// Ce que la page de modification a besoin de connaître : textes complets, membres, photos (avec leur identifiant Drive).
+function contenuResume_(d, ligne, lim, photos) {
+  if (!contenuModifiable_(d.pole)) return { possible: false };
+  const textes = {};
+  Object.keys(MODIF_TEXTES).forEach(function (k) { textes[k] = String(ligne[k] || '').trim().slice(0, MODIF_TEXTES[k][1]); });
+  const membres = [];
+  for (let n = 1; n <= MODIF_MEMBRES_MAX; n++) {
+    const nom = String(ligne['member_' + n + '_name'] || '').trim();
+    if (nom) membres.push({ n: n, nom: nom, bio: String(ligne['member_' + n + '_bio'] || '').trim().slice(0, 5000), portrait: (photos.portraits || [])[membres.length] || '' });
+  }
+  return { possible: true, modifiable: !lim.passee, limite: lim.texte, textes: textes, membres: membres, artiste: d.pole === 'Artiste', galerie_max: MODIF_GALERIE_MAX,
+    presentation_min: PRESENTATION_MIN[d.pole] || 0 };
+}
+function imageJpegValide_(v) { return typeof v === 'string' && /^data:image\/jpeg;base64,/.test(v) && v.length > 200 && v.length < 4 * 1024 * 1024; }
+function modifierContenuDossier_(data) {
+  const d = dossierPourJeton_(clean_(data.token));
+  if (!d) throw new Error("Ce lien n'est plus valide. Demande un nouveau lien à ta référente.");
+  if (!contenuModifiable_(d.pole)) throw new Error("Cette modification n'est pas prévue pour ton pôle. Écris à ta référente.");
+  const tab = TABS[d.pole], classeur = classeur_();
+  const ligne = existingRow_(classeur, tab, d.id);
+  if (!ligne) throw new Error("Ton dossier final n'est pas encore reçu : remplis-le d'abord.");
+  const lim = limiteModifAccueil_(d.pole);
+  if (lim.passee) throw new Error('Les modifications sont closes depuis le ' + lim.texte + '. Écris à ta référente.');
+  const textes = (data.textes && typeof data.textes === 'object') ? data.textes : {};
+  const ph = (data.photos && typeof data.photos === 'object') ? data.photos : {};
+  const changements = [], maj = { submission_id: d.id };
+  // ---- 1. Tout est contrôlé AVANT de toucher à Drive ou au Sheet.
+  Object.keys(MODIF_TEXTES).forEach(function (k) {
+    if (!Object.prototype.hasOwnProperty.call(textes, k)) return;
+    const v = clean_(textes[k]).slice(0, MODIF_TEXTES[k][1]), avant = String(ligne[k] || '').trim();
+    if (v === avant) return;
+    if (k === 'post_content') {
+      const min = PRESENTATION_MIN[d.pole] || 0;
+      if (!v) throw new Error('La présentation ne peut pas être vide.');
+      if (min && v.length < min) throw new Error('La présentation doit faire au moins ' + min + ' caractères (elle en fait ' + v.length + ').');
+    }
+    if (k === 'bio' && !v && avant) throw new Error('La bio ne peut pas être vide.');
+    maj[k] = v; changements.push([MODIF_TEXTES[k][0], avant, v]);
+  });
+  const membresTextes = (textes.membres && typeof textes.membres === 'object') ? textes.membres : {};
+  Object.keys(membresTextes).forEach(function (cle) {
+    const n = parseInt(cle, 10);
+    if (!(n >= 1 && n <= MODIF_MEMBRES_MAX) || !String(ligne['member_' + n + '_name'] || '').trim()) throw new Error('Cette personne ne fait pas partie du groupe.');
+    const v = clean_(membresTextes[cle]).slice(0, 5000), avant = String(ligne['member_' + n + '_bio'] || '').trim();
+    if (v === avant) return;
+    if (!v) throw new Error('La bio de ' + ligne['member_' + n + '_name'] + ' ne peut pas être vide.');
+    maj['member_' + n + '_bio'] = v; changements.push(['Bio de ' + ligne['member_' + n + '_name'], avant, v]);
+  });
+  const principale = ph.principale ? String(ph.principale) : '';
+  if (principale && !imageJpegValide_(principale)) throw new Error('La photo principale est illisible. Choisis-la à nouveau.');
+  const garder = Array.isArray(ph.galerie_garder) ? ph.galerie_garder.map(String) : null;
+  const ajouter = Array.isArray(ph.galerie_ajouter) ? ph.galerie_ajouter : [];
+  ajouter.forEach(function (x) { if (!x || !imageJpegValide_(x.data)) throw new Error('Une photo de la galerie est illisible. Ajoute-la à nouveau.'); });
+  const portraitsNouveaux = Array.isArray(ph.portraits) ? ph.portraits : [];
+  portraitsNouveaux.forEach(function (x) {
+    const n = parseInt(x && x.index, 10);
+    if (!(n >= 1 && n <= MODIF_MEMBRES_MAX) || !String(ligne['member_' + n + '_name'] || '').trim()) throw new Error('Ce portrait ne correspond à aucune personne du groupe.');
+    if (!imageJpegValide_(x.data)) throw new Error('Un portrait est illisible. Choisis-le à nouveau.');
+  });
+  const folder = folderFromUrl_(ligne.drive_folder);
+  const photosDir = subfolder_(folder, 'Photos');
+  const galerieDir = subfolder_(photosDir, 'Galerie');
+  const actuels = filesIn_(photosDir, 'Galerie').filter(function (f) { return /\.jpe?g$/i.test(f.getName()); })
+    .sort(function (a, b) { return a.getName().localeCompare(b.getName(), 'fr', { numeric: true }); });
+  const idsActuels = actuels.map(function (f) { return f.getId(); });
+  let gardes = actuels, retires = [];
+  if (garder) {
+    garder.forEach(function (id) { if (idsActuels.indexOf(id) < 0) throw new Error('Une photo de la galerie n’existe plus. Recharge la page.'); });
+    gardes = actuels.filter(function (f) { return garder.indexOf(f.getId()) >= 0; });
+    retires = actuels.filter(function (f) { return garder.indexOf(f.getId()) < 0; });
+  }
+  if (gardes.length + ajouter.length > MODIF_GALERIE_MAX) throw new Error('La galerie est limitée à ' + MODIF_GALERIE_MAX + ' photos.');
+  if (!changements.length && !principale && !ajouter.length && !retires.length && !portraitsNouveaux.length) throw new Error("Tu n'as rien changé.");
+  // ---- 2. Écriture
+  const verrou = LockService.getScriptLock();
+  verrou.waitLock(25000);
+  let documentUrl = '';
+  try {
+    const archive = subfolder_(photosDir, 'Anciennes photos');
+    const originaux = subfolder_(folder, 'Originaux');
+    const horodatage = Utilities.formatDate(new Date(), 'Europe/Paris', 'yyyyMMdd-HHmmss');
+    const archiver = function (f) { f.setName(horodatage + '-' + f.getName()); f.moveTo(archive); };
+    const nomPhoto = slug_(ligne.name).substring(0, 40);
+    if (principale) {
+      filesIn_(photosDir).filter(function (f) { return /-principale\.jpe?g$/i.test(f.getName()); }).forEach(archiver);
+      const neuve = saveData_(photosDir, principale, nomPhoto + '-principale.jpg', 'image/jpeg');
+      maj.featured_image = neuve.link;
+      if (ph.principale_originale && imageJpegValide_(ph.principale_originale)) {
+        filesIn_(originaux).filter(function (f) { return /-originale-1\.jpe?g$/i.test(f.getName()); }).forEach(archiver);
+        saveData_(originaux, ph.principale_originale, nomPhoto + '-originale-1.jpg', 'image/jpeg');
+      }
+      changements.push(['Photo principale', 'ancienne photo gardée dans Photos/Anciennes photos', 'nouvelle photo']);
+    }
+    if (retires.length || ajouter.length) {
+      const formatsAvant = String(ligne.gallery_formats || '').split(' | ');
+      const formats = gardes.map(function (f) { const i = idsActuels.indexOf(f.getId()); return formatsAvant[i] || 'square'; });
+      let suivant = 2;
+      actuels.forEach(function (f) { const m = /-photo-(\d+)\.jpe?g$/i.exec(f.getName()); if (m) suivant = Math.max(suivant, parseInt(m[1], 10) + 1); });
+      retires.forEach(archiver);
+      ajouter.forEach(function (x) {
+        const numero = suivant++;
+        saveData_(galerieDir, x.data, nomPhoto + '-photo-' + numero + '.jpg', 'image/jpeg');
+        if (x.original && imageJpegValide_(x.original)) saveData_(originaux, x.original, nomPhoto + '-originale-' + numero + '.jpg', 'image/jpeg');
+        formats.push(['square', 'vertical', 'horizontal'].indexOf(clean_(x.format)) >= 0 ? clean_(x.format) : 'square');
+      });
+      const role = clean_(ligne.artist_type) || clean_(ligne.title_pro) || roleByCategory_(d.pole);
+      maj.gallery_formats = formats.join(' | ');
+      maj.alt_gallery = formats.map(function (f, i) { return ligne.name + ', ' + role + ' au ' + FESTIVAL + ' - photo ' + (i + 2); }).join(' | ');
+      changements.push(['Galerie', actuels.length + ' photo(s)' + (retires.length ? ', ' + retires.length + ' retirée(s) (gardées dans Photos/Anciennes photos)' : ''), formats.length + ' photo(s)' + (ajouter.length ? ', ' + ajouter.length + ' ajoutée(s)' : '')]);
+    }
+    if (portraitsNouveaux.length) {
+      const portraitsDir = subfolder_(photosDir, 'Portraits');
+      portraitsNouveaux.forEach(function (x) {
+        const n = parseInt(x.index, 10), nomPers = String(ligne['member_' + n + '_name']);
+        filesIn_(portraitsDir).filter(function (f) { return new RegExp('-portrait-' + n + '\\.jpe?g$', 'i').test(f.getName()); }).forEach(archiver);
+        const neuf = saveData_(portraitsDir, x.data, slug_(nomPers).substring(0, 40) + '-portrait-' + n + '.jpg', 'image/jpeg');
+        maj['member_' + n + '_portrait'] = neuf.link;
+        if (x.original && imageJpegValide_(x.original)) {
+          filesIn_(originaux).filter(function (f) { return new RegExp('-portrait-original-' + n + '\\.jpe?g$', 'i').test(f.getName()); }).forEach(archiver);
+          saveData_(originaux, x.original, slug_(nomPers).substring(0, 40) + '-portrait-original-' + n + '.jpg', 'image/jpeg');
+        }
+        changements.push(['Portrait de ' + nomPers, 'ancien portrait gardé dans Photos/Anciennes photos', 'nouveau portrait']);
+      });
+    }
+    updateExisting_(classeur, tab, maj);
+    try { updateExisting_(classeur, 'Toutes les inscriptions', maj); } catch (errToutes) { Logger.log('Modif contenu : Toutes les inscriptions : ' + errToutes.message); }
+    const f = creerOnglet_(classeur, ONGLET_MODIFS, ['Date', 'Id', 'Pôle', 'Projet', 'Champ', 'Avant', 'Après', 'Par'], []);
+    const quand = Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm');
+    changements.forEach(function (c) { f.appendRow([quand, String(d.id), String(d.pole), String(d.projet || ''), c[0], c[1], c[2], 'Participant']); });
+    // la fiche Google Doc est refaite avec ce qui est maintenant dans le Sheet et dans Drive
+    const fraiche = existingRow_(classeur, tab, d.id);
+    try { documentUrl = createSummary_(folder, fraiche, null, classeur, tab) || ''; } catch (errDoc) { Logger.log('Modif contenu : fiche : ' + errDoc.message); }
+    if (documentUrl && documentUrl !== String(ligne.document_url || '')) {
+      updateExisting_(classeur, tab, { submission_id: d.id, document_url: documentUrl });
+      try { updateExisting_(classeur, 'Toutes les inscriptions', { submission_id: d.id, document_url: documentUrl }); } catch (errD) { /* rien */ }
+    }
+    try { mediaSynchroniserDossier_(folder, fraiche, d.pole); } catch (errMedia) { Logger.log('Modif contenu : médias : ' + errMedia.message); }
+  } finally { verrou.releaseLock(); }
+  try { prevenirReferenteContenu_(d, changements, documentUrl || String(ligne.document_url || '')); } catch (errMail) { Logger.log('Modif contenu : email référente : ' + errMail.message); }
+  return { ok: true, date: Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm'), fiche_refaite: !!documentUrl, recu: dossierRecuResume_(d) };
+}
+function prevenirReferenteContenu_(d, changements, urlFiche) {
+  if (!changements.length) return;
+  const reglages = lireReglages_(), reel = String(reglages.mode_envoi || 'TEST').trim().toUpperCase() === 'REEL';
+  const p = lirePole_(d.pole) || {};
+  const vers = String(p.email_referent || '').split(/[,;]/).map(function (x) { return x.trim(); }).filter(Boolean);
+  if (!vers.length || MailApp.getRemainingDailyQuota() < 1) return;
+  const coupe = function (t) { t = String(t || '(vide)'); return t.length > 400 ? t.slice(0, 400) + '…' : t; };
+  const corps = 'Bonjour,\n\n' + (d.projet || ((d.prenom || '') + ' ' + (d.nom || '')).trim() || 'Un participant') + ' (' + d.pole + ') a modifié son dossier. Rien n\'est supprimé : les anciennes photos sont dans Photos / Anciennes photos.\n\n' +
+    changements.map(function (c) { return '• ' + c[0] + '\n  Avant : ' + coupe(c[1]) + '\n  Après : ' + coupe(c[2]); }).join('\n\n') +
+    (urlFiche ? '\n\nLa fiche a été refaite : ' + urlFiche : '') + '\n\nLe détail est dans l\'onglet « ' + ONGLET_MODIFS + ' » du Sheet.\n';
+  envoyerMail_({ to: reel ? vers.join(',') : (reglages.email_test || Session.getEffectiveUser().getEmail()), subject: (reel ? '' : '[TEST pour ' + vers.join(', ') + '] ') + 'Dossier modifié : ' + (d.projet || d.pole), body: corps, name: reglages.nom_expediteur || FESTIVAL });
 }
 // v3.91 : la question des musiciens volants, pour un dossier déjà reçu (lien personnel). Une seule réponse : des musiciens, ou « Aucun ».
 function volantsReponseValide_(v) {
