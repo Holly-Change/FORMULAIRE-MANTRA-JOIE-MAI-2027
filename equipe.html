@@ -416,7 +416,7 @@ body::after { content: ""; position: fixed; right: -6px; bottom: -8px; width: mi
 .version { color: rgba(11, 42, 71, 0.62); }
 .version.alerte-version { color: #B3401F; }
 .btn { background: linear-gradient(100deg, #E3CBF0, #C5D0F4); color: #3C2A6E; }
-.connexion .lotus-connexion { display: block; width: 150px; max-width: 60%; height: auto; margin: 0 auto 10px; }
+.connexion .lotus-connexion { display: block; width: 200px; max-width: 70%; height: auto; margin: 0 auto 10px; }
 .connexion { text-align: center; }
 .connexion label, .connexion .message-erreur { text-align: left; }
 @media (max-width: 900px) {
@@ -897,10 +897,10 @@ li .ico-btn img { width: 24px; height: 24px; }
 <body>
 <div id="bandeau-maj" role="status" hidden><span>Une nouvelle version du Portail est disponible.</span><button type="button" id="bandeau-maj-bouton">Mettre à jour</button></div>
 
-<div id="splash" hidden aria-hidden="true"><img src="assets/LOTUS%20PORTAL%20LOGO.png" alt=""><p>Portail Festival</p><p class="splash-sous">Mantra Joie 2027</p></div>
+<div id="splash" hidden aria-hidden="true"><img src="assets/logo-festival.png" alt=""><p>Portail Festival</p><p class="splash-sous">Mantra Joie 2027</p></div>
 <section id="ecran-connexion">
   <form class="connexion" id="form-connexion" method="post" action="#">
-    <img class="lotus-connexion" src="assets/LOTUS%20PORTAL%20LOGO.png" alt="" onerror="this.remove()">
+    <img class="lotus-connexion" src="assets/logo-festival.png" alt="Festival Mantra Joie" onerror="this.remove()">
     <h1>Portail Festival</h1>
     <p>Mantra Joie 2027. Entre ton code pour voir les candidatures.</p>
     <p class="aide-connexion">Besoin d’aide ? <a href="manual.html" target="_blank" rel="noopener">Ouvrir le manuel</a></p>
@@ -917,6 +917,10 @@ li .ico-btn img { width: 24px; height: 24px; }
     <button class="btn btn-doux-clair btn-install" type="button" id="btn-installer"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" class="ico-btn"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Installer l’application</button>
     <p class="aide-installer">Installe le Portail sur ton écran d’accueil : il s’ouvre en plein écran, comme une application.</p>
     <p class="aide-ios" id="aide-ios" hidden>Sur iPhone ou iPad : touche le bouton Partager (le carré avec une flèche vers le haut), fais défiler, touche « Sur l’écran d’accueil », puis « Ajouter ».</p>
+  </div>
+  <div class="installer" id="ouvrir-app" hidden>
+    <a class="btn" id="lien-ouvrir-app" href="./equipe.html">Ouvrir l’application</a>
+    <p class="aide-installer">Le Portail est installé sur cet appareil. Si rien ne s’ouvre, lance-le depuis ton écran d’accueil.</p>
   </div>
 </section>
 <section id="ecran-code" hidden>
@@ -1135,7 +1139,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.110-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.111-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -2616,7 +2620,7 @@ function construireGeneral(z, r) {
   // Dates et liens
   const dl = blocReglages('Dates et liens', 'Ces dates et ces liens se remplissent tout seuls dans les emails.');
   const bDL = champsEnregistrables(dl, [['date_reponses', 'Date des réponses', r.dates.date_reponses, 'ex. 15 janvier 2027'], ['date_limite_dossier', 'Date limite du dossier final', r.dates.date_limite_dossier, 'ex. 31 janvier 2027'],
-    ['modification_invite_limite', 'Dernier jour pour changer son invité (général)', r.dates.modification_invite_limite, 'jj/mm/aaaa, ex. 21/05/2027'], ['modification_invite_limite_artiste', 'Idem, artistes seulement (facultatif)', r.dates.modification_invite_limite_artiste, 'jj/mm/aaaa, vide = date générale'], ['modification_invite_limite_atelier', 'Idem, workshops seulement (facultatif)', r.dates.modification_invite_limite_atelier, 'jj/mm/aaaa, vide = date générale'],
+    ['modification_invite_limite', 'Dernier jour pour changer son invité, ses textes et ses photos (général)', r.dates.modification_invite_limite, 'jj/mm/aaaa, ex. 21/05/2027'], ['modification_invite_limite_artiste', 'Idem, artistes seulement (facultatif)', r.dates.modification_invite_limite_artiste, 'jj/mm/aaaa, vide = date générale'], ['modification_invite_limite_atelier', 'Idem, workshops seulement (facultatif)', r.dates.modification_invite_limite_atelier, 'jj/mm/aaaa, vide = date générale'],
     ['lien_faq', 'Lien de la FAQ', r.liens.lien_faq, 'https://'], ['lien_infos_pratiques', 'Lien des infos pratiques', r.liens.lien_infos_pratiques, 'https://'],
     ['lien_whatsapp', 'Lien du groupe WhatsApp (général, si un pôle n’a pas le sien)', r.liens.lien_whatsapp, 'https://'], ['lien_whatsapp_benevoles', 'Lien du groupe WhatsApp des bénévoles', r.liens.lien_whatsapp_benevoles, 'https://'], ['lien_formulaire_final', 'Lien du formulaire du dossier final', r.liens.lien_formulaire_final, 'https://'],
     ['lien_dossier_images', "Dossier Drive des visuels (bouton « Dossier images » dans le menu)", r.liens.lien_dossier_images, 'https://']]);
@@ -5400,9 +5404,16 @@ if (jeton) { charger(); } else { montrerConnexion(''); }
   const autonome = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let invite = null;
-  const maj = () => { bloc.hidden = blocM.hidden = autonome() || !(invite || ios); };
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invite = e; maj(); });
-  window.addEventListener('appinstalled', () => { invite = null; bloc.hidden = blocM.hidden = true; });
+  // v3.111 : « Ouvrir l'application » quand elle est installée. Le navigateur ne le dit pas toujours : on retient l'installation (clé propre à ce Portail).
+  const cleInst = cleStock('app_installee'), blocOuvrir = $('ouvrir-app');
+  const marquer = (oui) => { try { if (oui) localStorage.setItem(cleInst, '1'); else localStorage.removeItem(cleInst); } catch (err) { /* stockage indisponible */ } };
+  const installee = () => { try { return localStorage.getItem(cleInst) === '1'; } catch (err) { return false; } };
+  const majOuvrir = () => { blocOuvrir.hidden = autonome() || !installee(); };
+  if (autonome()) marquer(true);
+  const maj = () => { bloc.hidden = blocM.hidden = autonome() || installee() || !(invite || ios); majOuvrir(); };
+  // Chrome ne propose l'installation que si l'application n'est PAS installée : le souvenir est alors périmé (application supprimée).
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invite = e; marquer(false); maj(); });
+  window.addEventListener('appinstalled', () => { invite = null; marquer(true); bloc.hidden = blocM.hidden = true; majOuvrir(); });
   const cliquer = async () => {
     if (invite) {
       const proposition = invite; invite = null;          // une proposition ne sert qu'une fois

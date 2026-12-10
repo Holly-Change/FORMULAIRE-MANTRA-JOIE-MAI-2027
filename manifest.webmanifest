@@ -1,5 +1,5 @@
 {
-  "id": "./equipe.html",
+  "id": "/FORMULAIRE-MANTRA-JOIE-MAI-2027/equipe.html",
   "name": "Portail Festival Mantra Joie",
   "short_name": "Mantra Joie",
   "description": "Le portail des équipes du Festival Mantra Joie 2027 : candidatures, dossiers et emails.",
@@ -11,10 +11,32 @@
   "orientation": "any",
   "background_color": "#FFF7FC",
   "theme_color": "#6B2C91",
-  "categories": ["productivity", "business"],
+  "categories": [
+    "productivity",
+    "business"
+  ],
   "icons": [
-    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "handle_links": "preferred"
 }

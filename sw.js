@@ -5,12 +5,12 @@
    - toucher à une requête vers un autre site (le script Google, les polices) : les données du portail et les réponses de l'API ne passent jamais par ici ;
    - garder une réponse d'erreur, ni une réponse qui interdit le stockage.
    La page est toujours demandée au réseau d'abord : on ne voit une copie gardée que sans réseau, donc jamais une vieille page avec un script à jour. */
-const VERSION = 'v3.110-2027';
+const VERSION = 'v3.111-2027';
 // v3.110 : le cache porte aussi le dossier du Portail (un autre Portail du même site ne touche pas à celui-ci).
 const DOSSIER = (self.location.pathname || '/').replace(/[^\/]*$/, '');
 const CACHE = 'portail-mantra-' + VERSION + ':' + DOSSIER;
 const PAGE = './equipe.html';
-const ENVELOPPE = [PAGE, './manifest.webmanifest', './assets/icon-192.png', './assets/icon-512.png', './assets/apple-touch-icon.png'];
+const ENVELOPPE = [PAGE, './manifest.webmanifest', './assets/icon-192.png', './assets/icon-512.png', './assets/apple-touch-icon.png', './assets/logo-festival.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ENVELOPPE)).then(() => self.skipWaiting()));
