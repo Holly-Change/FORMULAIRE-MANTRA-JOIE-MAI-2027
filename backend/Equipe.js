@@ -1835,7 +1835,7 @@ function eqDetailBenevole_(id) {
       ['Autres festivals', o.volunteer_other_festivals], ['Permis B', o.volunteer_license], ['Véhicule personnel', o.volunteer_vehicle]
     ].filter(function (x) { return String(x[1] || '').trim() !== ''; }).map(function (x) { return [x[0], String(x[1])]; }),
     suivi_id: s ? id : '', statuts: eqStatuts_(s), email_pret: s ? eqEmailPret_(id) : null, emails: s ? eqHistorique_(id) : [],
-    contrat_requis: !!s && s['Sélection'] === 'Accepté', contrat_joint: s ? eqContratPersonne_(id) : null, contrat_obligatoire: contratObligatoire_(), contrat_signe: (function () { const c = contratBenevoleRecu_(id); return c ? { date: c.date, url: c.url } : null; })()
+    contrat_requis: !!s && selectionAcceptee_(s['Sélection']), contrat_joint: s ? eqContratPersonne_(id) : null, contrat_obligatoire: contratObligatoire_(), contrat_signe: (function () { const c = contratBenevoleRecu_(id); return c ? { date: c.date, url: c.url } : null; })()
   };
   return { ok: true, detail: detail, listes: SUIVI_LISTES, mode: eqConfig_().mode };
 }
@@ -2459,7 +2459,7 @@ function eqContratEnvoyer_(id) {
   try { blob = DriveApp.getFileById(c.fichierId).getBlob(); } catch (err) { return { ok: false, error: "Le fichier du contrat n'est plus dans le Drive." }; }
   const base = String(lireReglages_().lien_formulaire_final || '').trim();
   const benevole = ligne['Pôle'] === POLE_BENEVOLE;
-  const lien = benevole ? (base ? lienContratBenevole_(id, base) : '') : ((ligne['Sélection'] === 'Accepté' && base) ? lienFinalPour_(id, base) : '');
+  const lien = benevole ? (base ? lienContratBenevole_(id, base) : '') : ((selectionAcceptee_(ligne['Sélection']) && base) ? lienFinalPour_(id, base) : '');
   if (benevole) {   // v3.102 : l'email du contrat bénévole est un texte modifiable (Réglages, Bénévoles) ; le PDF est joint, le lien d'envoi du contrat signé est dans ce texte
     const mail = construireEmail_('benevole_contrat', ligne);
     if (mail.erreur) return { ok: false, error: mail.erreur };
@@ -2920,7 +2920,7 @@ function progFiches_() {
   const lignesTab = {};
   POLES_PLANNING.forEach(function (pole) { eqLireOnglet_(TABS[pole]).forEach(function (o) { lignesTab[String(o.submission_id)] = o; }); });
   let reponses = null, decisions = null;
-  return eqSuiviLignes_().filter(function (l) { return POLES_PLANNING.indexOf(String(l['Pôle'])) >= 0 && l['Sélection'] === 'Accepté'; }).map(function (l) {
+  return eqSuiviLignes_().filter(function (l) { return POLES_PLANNING.indexOf(String(l['Pôle'])) >= 0 && selectionAcceptee_(l['Sélection']); }).map(function (l) {
     const o = lignesTab[String(l.id)] || null;
     const f = { id: String(l.id), pole: String(l['Pôle']), nom: String((o && o.name) || l['Projet'] || ''), interventions: [], _ligne: o };
     if (f.pole === 'Atelier') {

@@ -965,6 +965,8 @@ function codePartageActif_() {
   return String(lireReglages_().code_partage_actif || 'OUI').trim().toUpperCase() !== 'NON';
 }
 // Retrouve la candidature d'un jeton. Retourne null si le jeton n'est pas valide ou si la candidature n'est plus « Accepté ».
+// v3.117 : « Confirmé » vient après « Accepté » : la personne garde son lien personnel et tout ce qui va avec.
+function selectionAcceptee_(s) { return ['Accepté', 'Confirmé'].indexOf(String(s || '')) >= 0; }
 function dossierPourJeton_(jeton) {
   const j = String(jeton || '').trim();
   if (!/^[a-f0-9]{40}$/.test(j)) return null;
@@ -975,7 +977,7 @@ function dossierPourJeton_(jeton) {
   for (let i = 0; i < l.length; i++) if (String(l[i][0]) === j) { id = String(l[i][1]); rang = i + 2; break; }
   if (!id) return null;
   const ligne = trouverSuivi_(id);
-  if (!ligne || ligne['Pôle'] === POLE_BENEVOLE || ligne['Sélection'] !== 'Accepté' || CATEGORIES.indexOf(ligne['Pôle']) < 0) return null;
+  if (!ligne || ligne['Pôle'] === POLE_BENEVOLE || !selectionAcceptee_(ligne['Sélection']) || CATEGORIES.indexOf(ligne['Pôle']) < 0) return null;
   return { id: id, pole: ligne['Pôle'], projet: ligne['Projet'], prenom: ligne['Prénom'], nom: ligne['Nom'], email: ligne['Email'], formule: ligne['Formule'], rang: rang };
 }
 function telephoneCandidature_(id) {
@@ -1189,7 +1191,7 @@ function benevolePourJeton_(jeton) {
   for (let i = 0; i < l.length; i++) if (String(l[i][0]) === j) { id = String(l[i][1]); break; }
   if (!id) return null;
   const ligne = trouverSuivi_(id);
-  if (!ligne || ligne['Pôle'] !== POLE_BENEVOLE || ligne['Sélection'] !== 'Accepté') return null;
+  if (!ligne || ligne['Pôle'] !== POLE_BENEVOLE || !selectionAcceptee_(ligne['Sélection'])) return null;
   return { id: id, prenom: String(ligne['Prénom'] || ''), nom: String(ligne['Nom'] || ''), email: String(ligne['Email'] || '') };
 }
 function lienContratBenevole_(id, base) {
@@ -1230,7 +1232,7 @@ function contratBenevoleDeposer_(data) {
 function benevoleContratRelancer_(id) {
   const ligne = trouverSuivi_(id);
   if (!ligne || ligne['Pôle'] !== POLE_BENEVOLE) return { ok: false, error: 'Bénévole introuvable.' };
-  if (ligne['Sélection'] !== 'Accepté') return { ok: false, error: "Ce bénévole n'est pas accepté : il n'y a rien à relancer." };
+  if (!selectionAcceptee_(ligne['Sélection'])) return { ok: false, error: "Ce bénévole n'est pas accepté : il n'y a rien à relancer." };
   if (contratBenevoleRecu_(id)) return { ok: false, error: 'Le contrat signé de ce bénévole est déjà reçu.' };
   const prepare = preparerEmail_('benevole_contrat_relance', ligne, false);
   if (!prepare.ligneJournal || prepare.statut !== 'À envoyer') return { ok: false, error: prepare.erreur || prepare.alerte || 'Email impossible à préparer pour le moment.' };

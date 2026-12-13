@@ -1138,7 +1138,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.116-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.117-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -4220,7 +4220,7 @@ function dessinerBenevoles() {
   const zs = $('filtres-b-statut'); zs.innerHTML = '';
   boutonFiltre(zs, 'Tous', parEquipe.length, bStatut === 'Tous', 'statut', () => { bStatut = 'Tous'; dessinerBenevoles(); });
   STATUTS_BENEVOLES.forEach((s) => boutonFiltre(zs, s, parEquipe.filter((i) => statutDe(i) === s).length, bStatut === s, 'statut', () => { bStatut = s; dessinerBenevoles(); }));
-  const contratManque = (i) => statutDe(i) === 'Accepté' && !i.contrat_signe;   // accepté, mais pas encore de contrat signé reçu
+  const contratManque = (i) => ['Accepté', 'Confirmé'].includes(statutDe(i)) && !i.contrat_signe;   // accepté, mais pas encore de contrat signé reçu
   boutonFiltre(zs, 'Contrat manquant', parEquipe.filter(contratManque).length, bContratManquant, 'statut', () => { bContratManquant = !bContratManquant; dessinerBenevoles(); });
   $('btn-b-reset').hidden = !(bChoix !== 'tous' || bExp || bDate || bStatut !== 'Tous' || bContratManquant || $('recherche-b').value);
   const mot = normaliser($('recherche-b').value);
@@ -4247,7 +4247,7 @@ function dessinerBenevoles() {
     const c3 = document.createElement('div'); c3.className = 'puces';
     if (i.sans_suivi) c3.appendChild(puce('Pas encore de suivi', 'sans-suivi'));
     else c3.appendChild(puce(statutDe(i), classeSelection(statutDe(i))));
-    if (statutDe(i) === 'Accepté') c3.appendChild(i.contrat_signe ? puce('Contrat reçu', 'equipe') : puce('Contrat manquant', 'sans-suivi'));
+    if (['Accepté', 'Confirmé'].includes(statutDe(i))) c3.appendChild(i.contrat_signe ? puce('Contrat reçu', 'equipe') : puce('Contrat manquant', 'sans-suivi'));
     if (i.email_a_envoyer) c3.appendChild(puce('Email à envoyer', 'a-envoyer'));
     const c4 = document.createElement('div'); c4.className = 'liens';
     c4.appendChild(ouvrirLigne('benevole', i));
@@ -5410,7 +5410,7 @@ function dessinerDetail(d, listes, mode) {
     carteContrat.appendChild(etatC); carteContrat.appendChild(ouvrirC); carteContrat.appendChild(signeC); carteContrat.appendChild(indiceC); carteContrat.appendChild(fichierC); carteContrat.appendChild(boutonC); carteContrat.appendChild(retirerC); carteContrat.appendChild(envoyerC); carteContrat.appendChild(resC);
     // Elle sert quand la personne est acceptée (le contrat part avec l'email d'acceptation), ou quand un contrat est déjà ajouté ou reçu. Sinon elle reste cachée.
     majVisibiliteContrat = () => {
-      const pertinent = ((statuts && statuts['Sélection']) === 'Accepté') || !!d.contrat_joint || (genre === 'candidature' && !!d.contrat_signe);
+      const pertinent = ['Accepté', 'Confirmé'].includes(statuts && statuts['Sélection']) || !!d.contrat_joint || (genre === 'candidature' && !!d.contrat_signe);
       carteContrat.style.display = pertinent ? '' : 'none';
     };
     const redessinerStatutsBase = redessinerStatuts;
