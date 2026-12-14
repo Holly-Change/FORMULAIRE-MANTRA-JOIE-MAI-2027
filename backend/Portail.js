@@ -3218,44 +3218,65 @@ function modifierContenuDossier_(data) {
     if (k === 'bio' && !v && avant) throw new Error('La bio ne peut pas être vide.');
     maj[k] = v; changements.push([MODIF_TEXTES[k][0], avant, v]);
   });
+  // v3.118 : personnes du groupe. La personne peut modifier les bios, ajouter des personnes et en retirer.
+  // Si quelqu'un est retiré, les places sont resserrées (1, 2, 3…) pour que les portraits restent dans l'ordre.
+  const nomDe = function (n) { return String(ligne['member_' + n + '_name'] || '').trim(); };
+  let dernier = 0;
+  for (let n = 1; n <= MODIF_MEMBRES_MAX; n++) if (nomDe(n)) dernier = n;
+  const retirer = (Array.isArray(textes.membres_retirer) ? textes.membres_retirer : []).map(function (x) { return parseInt(x, 10); })
+    .filter(function (n, i, t) { return n >= 1 && n <= MODIF_MEMBRES_MAX && nomDe(n) && t.indexOf(n) === i; });
+  const garde = [];
+  for (let n = 1; n <= dernier; n++) if (nomDe(n) && retirer.indexOf(n) < 0) garde.push(n);
+  const place = {};
+  garde.forEach(function (n, i) { place[n] = retirer.length ? i + 1 : n; });
+  const nouveaux = Array.isArray(textes.membres_nouveaux) ? textes.membres_nouveaux : [];
+  const debutNouveaux = (retirer.length ? garde.length : dernier) + 1;
+  if (debutNouveaux - 1 + nouveaux.length > MODIF_MEMBRES_MAX) throw new Error('Le groupe est limité à ' + MODIF_MEMBRES_MAX + ' personnes.');
+  const bioFinale = {};
   const membresTextes = (textes.membres && typeof textes.membres === 'object') ? textes.membres : {};
   Object.keys(membresTextes).forEach(function (cle) {
     const n = parseInt(cle, 10);
-    if (!(n >= 1 && n <= MODIF_MEMBRES_MAX) || !String(ligne['member_' + n + '_name'] || '').trim()) throw new Error('Cette personne ne fait pas partie du groupe.');
+    if (!(n >= 1 && n <= MODIF_MEMBRES_MAX) || !nomDe(n)) throw new Error('Cette personne ne fait pas partie du groupe.');
+    if (retirer.indexOf(n) >= 0) return;
     const v = clean_(membresTextes[cle]).slice(0, 5000), avant = String(ligne['member_' + n + '_bio'] || '').trim();
     if (v === avant) return;
-    if (!v) throw new Error('La bio de ' + ligne['member_' + n + '_name'] + ' ne peut pas être vide.');
-    maj['member_' + n + '_bio'] = v; changements.push(['Bio de ' + ligne['member_' + n + '_name'], avant, v]);
+    if (!v) throw new Error('La bio de ' + nomDe(n) + ' ne peut pas être vide.');
+    bioFinale[n] = v; changements.push(['Bio de ' + nomDe(n), avant, v]);
   });
-  // v3.118 : la personne peut ajouter elle-même de nouvelles personnes au groupe (nom + bio), à la suite des places remplies
-  const nouveaux = Array.isArray(textes.membres_nouveaux) ? textes.membres_nouveaux : [], placesNouveaux = [];
-  if (nouveaux.length) {
-    let dernier = 0;
-    for (let n = 1; n <= MODIF_MEMBRES_MAX; n++) if (String(ligne['member_' + n + '_name'] || '').trim()) dernier = n;
-    if (dernier + nouveaux.length > MODIF_MEMBRES_MAX) throw new Error('Le groupe est limité à ' + MODIF_MEMBRES_MAX + ' personnes.');
-    nouveaux.forEach(function (x, i) {
-      const nom = clean_(x && x.nom).slice(0, 120), bio = clean_(x && x.bio).slice(0, 5000);
-      if (!nom) throw new Error('Écris le nom de la nouvelle personne.');
-      if (!bio) throw new Error('Écris la bio de ' + nom + '.');
-      const n = dernier + 1 + i;
-      ligne['member_' + n + '_name'] = nom; ligne['member_' + n + '_bio'] = bio;   // pour que la suite (portraits) la reconnaisse
-      maj['member_' + n + '_name'] = nom; maj['member_' + n + '_bio'] = bio; placesNouveaux.push(n);
-      changements.push(['Nouvelle personne : ' + nom, '', bio]);
+  retirer.forEach(function (n) { changements.push(['Personne retirée : ' + nomDe(n), String(ligne['member_' + n + '_bio'] || '').trim(), '(retirée)']); });
+  const nouveauxOk = nouveaux.map(function (x) {
+    const nom = clean_(x && x.nom).slice(0, 120), bio = clean_(x && x.bio).slice(0, 5000);
+    if (!nom) throw new Error('Écris le nom de la nouvelle personne.');
+    if (!bio) throw new Error('Écris la bio de ' + nom + '.');
+    changements.push(['Nouvelle personne : ' + nom, '', bio]);
+    return { nom: nom, bio: bio };
+  });
+  const nomFinal = {};   // place finale -> nom (pour nommer les portraits)
+  if (retirer.length) {
+    garde.forEach(function (n) {
+      const s = place[n]; nomFinal[s] = nomDe(n);
+      maj['member_' + s + '_name'] = nomDe(n);
+      maj['member_' + s + '_bio'] = bioFinale[n] !== undefined ? bioFinale[n] : String(ligne['member_' + n + '_bio'] || '');
+      maj['member_' + s + '_portrait'] = String(ligne['member_' + n + '_portrait'] || '');
     });
+  } else {
+    garde.forEach(function (n) { nomFinal[n] = nomDe(n); if (bioFinale[n] !== undefined) maj['member_' + n + '_bio'] = bioFinale[n]; });
   }
-  (Array.isArray(ph.portraits) ? ph.portraits : []).forEach(function (x) {   // portrait d'une nouvelle personne : « nouveau » = sa position dans la liste
-    if (x && x.nouveau !== undefined && x.nouveau !== null) { const k = parseInt(x.nouveau, 10); x.index = placesNouveaux[k] || 0; }
-  });
+  nouveauxOk.forEach(function (x, j) { const s = debutNouveaux + j; nomFinal[s] = x.nom; maj['member_' + s + '_name'] = x.nom; maj['member_' + s + '_bio'] = x.bio; maj['member_' + s + '_portrait'] = ''; });
+  const totalFinal = debutNouveaux - 1 + nouveauxOk.length;
+  if (retirer.length) for (let s = totalFinal + 1; s <= dernier; s++) { maj['member_' + s + '_name'] = ''; maj['member_' + s + '_bio'] = ''; maj['member_' + s + '_portrait'] = ''; }
   const principale = ph.principale ? String(ph.principale) : '';
   if (principale && !imageJpegValide_(principale)) throw new Error('La photo principale est illisible. Choisis-la à nouveau.');
   const garder = Array.isArray(ph.galerie_garder) ? ph.galerie_garder.map(String) : null;
   const ajouter = Array.isArray(ph.galerie_ajouter) ? ph.galerie_ajouter : [];
   ajouter.forEach(function (x) { if (!x || !imageJpegValide_(x.data)) throw new Error('Une photo de la galerie est illisible. Ajoute-la à nouveau.'); });
-  const portraitsNouveaux = Array.isArray(ph.portraits) ? ph.portraits : [];
-  portraitsNouveaux.forEach(function (x) {
-    const n = parseInt(x && x.index, 10);
-    if (!(n >= 1 && n <= MODIF_MEMBRES_MAX) || !String(ligne['member_' + n + '_name'] || '').trim()) throw new Error('Ce portrait ne correspond à aucune personne du groupe.');
+  const portraitsNouveaux = (Array.isArray(ph.portraits) ? ph.portraits : []).map(function (x) {
+    let s = 0;
+    if (x && x.nouveau !== undefined && x.nouveau !== null) { const j = parseInt(x.nouveau, 10); if (j >= 0 && j < nouveauxOk.length) s = debutNouveaux + j; }
+    else { const n = parseInt(x && x.index, 10); if (n >= 1 && n <= MODIF_MEMBRES_MAX && nomDe(n) && retirer.indexOf(n) < 0) s = place[n]; }
+    if (!s) throw new Error('Ce portrait ne correspond à aucune personne du groupe.');
     if (!imageJpegValide_(x.data)) throw new Error('Un portrait est illisible. Choisis-le à nouveau.');
+    return { place: s, data: x.data, original: x.original };
   });
   const folder = folderFromUrl_(ligne.drive_folder);
   const photosDir = subfolder_(folder, 'Photos');
@@ -3308,10 +3329,21 @@ function modifierContenuDossier_(data) {
       maj.alt_gallery = formats.map(function (f, i) { return ligne.name + ', ' + role + ' au ' + FESTIVAL + ' - photo ' + (i + 2); }).join(' | ');
       changements.push(['Galerie', actuels.length + ' photo(s)' + (retires.length ? ', ' + retires.length + ' retirée(s) (gardées dans Photos/Anciennes photos)' : ''), formats.length + ' photo(s)' + (ajouter.length ? ', ' + ajouter.length + ' ajoutée(s)' : '')]);
     }
+    if (retirer.length) {   // portraits des personnes retirées : archivés ; les autres sont renumérotés selon leur nouvelle place
+      const portraitsDir = subfolder_(photosDir, 'Portraits');
+      const dansPortraits = filesIn_(portraitsDir), dansOriginaux = filesIn_(originaux);
+      const de = function (liste, motif, n) { return liste.filter(function (f) { return new RegExp('-' + motif + '-' + n + '\\.jpe?g$', 'i').test(f.getName()); }); };
+      retirer.forEach(function (n) { de(dansPortraits, 'portrait', n).concat(de(dansOriginaux, 'portrait-original', n)).forEach(archiver); });
+      garde.forEach(function (n) {
+        if (place[n] === n) return;
+        de(dansPortraits, 'portrait', n).forEach(function (f) { f.setName(f.getName().replace(/-portrait-\d+(\.jpe?g)$/i, '-portrait-' + place[n] + '$1')); });
+        de(dansOriginaux, 'portrait-original', n).forEach(function (f) { f.setName(f.getName().replace(/-portrait-original-\d+(\.jpe?g)$/i, '-portrait-original-' + place[n] + '$1')); });
+      });
+    }
     if (portraitsNouveaux.length) {
       const portraitsDir = subfolder_(photosDir, 'Portraits');
       portraitsNouveaux.forEach(function (x) {
-        const n = parseInt(x.index, 10), nomPers = String(ligne['member_' + n + '_name']);
+        const n = x.place, nomPers = String(nomFinal[n] || '');
         filesIn_(portraitsDir).filter(function (f) { return new RegExp('-portrait-' + n + '\\.jpe?g$', 'i').test(f.getName()); }).forEach(archiver);
         const neuf = saveData_(portraitsDir, x.data, slug_(nomPers).substring(0, 40) + '-portrait-' + n + '.jpg', 'image/jpeg');
         maj['member_' + n + '_portrait'] = neuf.link;
