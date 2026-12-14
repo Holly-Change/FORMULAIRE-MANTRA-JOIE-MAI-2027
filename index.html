@@ -1576,10 +1576,11 @@ function construireTextesMc(c) {
   if (T.subtitle || c.artiste) z.appendChild(mcChamp('mc_t_subtitle', 'Sous-titre', T.subtitle, 0));
   if (T.bio) z.appendChild(mcChamp('mc_t_bio', 'Bio', T.bio, 6));
   (c.membres || []).forEach(m => {   // v3.118 : chaque personne peut être retirée du groupe
-    const champ = mcChamp('mc_m_' + m.n, 'Bio de ' + m.nom, m.bio, 5);
+    const champ = mcChamp('mc_mn_' + m.n, 'Nom', m.nom, 0);
+    champ.appendChild(mcChamp('mc_m_' + m.n, 'Bio de ' + m.nom, m.bio, 5));
     const r = document.createElement('button'); r.type = 'button'; r.className = 'puce'; r.id = 'mc_r_' + m.n;
     const note = document.createElement('p'); note.className = 'aide'; note.style.display = 'none'; note.textContent = m.nom + ' sera retiré·e du groupe à l’enregistrement.';
-    const maj = () => { const parti = mc.retirer.indexOf(m.n) >= 0; $('mc_m_' + m.n).style.display = parti ? 'none' : ''; note.style.display = parti ? 'block' : 'none'; r.textContent = parti ? 'Annuler' : 'Retirer ' + m.nom + ' du groupe'; };
+    const maj = () => { const parti = mc.retirer.indexOf(m.n) >= 0; $('mc_m_' + m.n).parentNode.style.display = parti ? 'none' : ''; $('mc_mn_' + m.n).style.display = parti ? 'none' : ''; champ.firstChild.style.display = parti ? 'none' : ''; note.style.display = parti ? 'block' : 'none'; r.textContent = parti ? 'Annuler' : 'Retirer ' + m.nom + ' du groupe'; };
     r.addEventListener('click', () => { const i = mc.retirer.indexOf(m.n); if (i >= 0) mc.retirer.splice(i, 1); else mc.retirer.push(m.n); maj(); dessinerPhotosMc(); });
     champ.appendChild(note); champ.appendChild(r); z.appendChild(champ); maj();
   });
@@ -1667,7 +1668,8 @@ function contenuAEnvoyer() {
   if (mc.principale) { photos.principale = mc.principale; photos.principale_originale = mc.principaleOrig; }
   if (mc.ajouter.length || mc.garder.length !== (PH.galerie || []).length) { photos.galerie_garder = mc.garder; photos.galerie_ajouter = mc.ajouter; }
   mcLireNouveaux();
-  if (mc.retirer.length) { textes.membres_retirer = mc.retirer.slice(); mc.retirer.forEach(n => { delete membres[n]; }); }
+  const noms = {}; (c.membres || []).forEach(m => { const el = $('mc_mn_' + m.n); if (el && el.value.trim() !== m.nom) noms[m.n] = el.value; }); if (Object.keys(noms).length) textes.membres_noms = noms;
+  if (mc.retirer.length) { mc.retirer.forEach(n => { delete noms[n]; }); textes.membres_retirer = mc.retirer.slice(); mc.retirer.forEach(n => { delete membres[n]; }); }
   if (mc.nouveaux.length) textes.membres_nouveaux = mc.nouveaux.map(p => ({ nom: p.nom, bio: p.bio }));
   const ports = Object.keys(mc.portraits).filter(n => mc.retirer.indexOf(+n) < 0).map(n => ({ index: +n, data: mc.portraits[n].data, original: mc.portraits[n].original }));
   mc.nouveaux.forEach((p, i) => { if (p.portrait) ports.push({ nouveau: i, data: p.portrait.data, original: p.portrait.original }); });

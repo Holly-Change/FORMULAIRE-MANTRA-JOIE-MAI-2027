@@ -3243,6 +3243,17 @@ function modifierContenuDossier_(data) {
     if (!v) throw new Error('La bio de ' + nomDe(n) + ' ne peut pas être vide.');
     bioFinale[n] = v; changements.push(['Bio de ' + nomDe(n), avant, v]);
   });
+  const nomsTextes = (textes.membres_noms && typeof textes.membres_noms === 'object') ? textes.membres_noms : {}, nomChange = {};
+  Object.keys(nomsTextes).forEach(function (cle) {   // v3.118 : changer le nom d'une personne
+    const n = parseInt(cle, 10);
+    if (!(n >= 1 && n <= MODIF_MEMBRES_MAX) || !nomDe(n)) throw new Error('Cette personne ne fait pas partie du groupe.');
+    if (retirer.indexOf(n) >= 0) return;
+    const v = clean_(nomsTextes[cle]).slice(0, 120);
+    if (!v) throw new Error('Le nom de ' + nomDe(n) + ' ne peut pas être vide.');
+    if (v === nomDe(n)) return;
+    nomChange[n] = v; changements.push(['Nom de ' + nomDe(n), nomDe(n), v]);
+  });
+  const nomApres = function (n) { return nomChange[n] !== undefined ? nomChange[n] : nomDe(n); };
   retirer.forEach(function (n) { changements.push(['Personne retirée : ' + nomDe(n), String(ligne['member_' + n + '_bio'] || '').trim(), '(retirée)']); });
   const nouveauxOk = nouveaux.map(function (x) {
     const nom = clean_(x && x.nom).slice(0, 120), bio = clean_(x && x.bio).slice(0, 5000);
@@ -3254,13 +3265,13 @@ function modifierContenuDossier_(data) {
   const nomFinal = {};   // place finale -> nom (pour nommer les portraits)
   if (retirer.length) {
     garde.forEach(function (n) {
-      const s = place[n]; nomFinal[s] = nomDe(n);
-      maj['member_' + s + '_name'] = nomDe(n);
+      const s = place[n]; nomFinal[s] = nomApres(n);
+      maj['member_' + s + '_name'] = nomApres(n);
       maj['member_' + s + '_bio'] = bioFinale[n] !== undefined ? bioFinale[n] : String(ligne['member_' + n + '_bio'] || '');
       maj['member_' + s + '_portrait'] = String(ligne['member_' + n + '_portrait'] || '');
     });
   } else {
-    garde.forEach(function (n) { nomFinal[n] = nomDe(n); if (bioFinale[n] !== undefined) maj['member_' + n + '_bio'] = bioFinale[n]; });
+    garde.forEach(function (n) { nomFinal[n] = nomApres(n); if (nomChange[n] !== undefined) maj['member_' + n + '_name'] = nomChange[n]; if (bioFinale[n] !== undefined) maj['member_' + n + '_bio'] = bioFinale[n]; });
   }
   nouveauxOk.forEach(function (x, j) { const s = debutNouveaux + j; nomFinal[s] = x.nom; maj['member_' + s + '_name'] = x.nom; maj['member_' + s + '_bio'] = x.bio; maj['member_' + s + '_portrait'] = ''; });
   const totalFinal = debutNouveaux - 1 + nouveauxOk.length;
