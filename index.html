@@ -1572,6 +1572,7 @@ function mcChamp(id, etiquette, valeur, lignes) {
 function construireTextesMc(c) {
   const z = $('mc-textes'); z.textContent = '';
   const T = c.textes || {};
+  z.appendChild(mcChamp('mc_t_name', 'Nom de l’artiste / du groupe', T.name, 0));   // v3.118
   z.appendChild(mcChamp('mc_t_post_content', 'Présentation', T.post_content, 7));
   if (T.subtitle || c.artiste) z.appendChild(mcChamp('mc_t_subtitle', 'Sous-titre', T.subtitle, 0));
   if (T.bio) z.appendChild(mcChamp('mc_t_bio', 'Bio', T.bio, 6));
@@ -1680,6 +1681,7 @@ async function enregistrerModifContenu() {
   const c = etat.recu.contenu, env = contenuAEnvoyer();
   const pres = String(env.textes.post_content || '').trim();
   if (!pres) { erreur('modifc', 'La présentation ne peut pas être vide.'); return; }
+  if ('name' in env.textes && !String(env.textes.name || '').trim()) { erreur('modifc', 'Le nom de l’artiste ou du groupe ne peut pas être vide.'); return; }
   const incomplet = (env.textes.membres_nouveaux || []).filter(p => !String(p.nom || '').trim() || !String(p.bio || '').trim())[0];
   if (incomplet) { erreur('modifc', 'Pour chaque nouvelle personne, écris son nom et sa bio.'); return; }
   if (c.presentation_min && pres.length < c.presentation_min && pres !== (c.textes.post_content || '')) { erreur('modifc', 'La présentation doit faire au moins ' + c.presentation_min + ' caractères (elle en fait ' + pres.length + ').'); return; }

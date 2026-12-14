@@ -3172,7 +3172,7 @@ function completerDossier_(data) {
 // « Photos/Anciennes photos ». Chaque changement est noté dans « Modifications dossier » (avant / après), la référente est prévenue,
 // la fiche Google Doc est refaite. Le contrat et les autres documents ne se changent pas ici.
 // =====================================================================
-const MODIF_TEXTES = { post_content: ['Présentation', 5000], subtitle: ['Sous-titre', 200], bio: ['Bio', 5000], instagram: ['Instagram', 300], facebook: ['Facebook', 300], website: ['Site web', 300], other_link: ['Autre lien', 300], video_url: ['Vidéo', 300] };
+const MODIF_TEXTES = { name: ['Nom de l’artiste / du groupe', 200], post_content: ['Présentation', 5000], subtitle: ['Sous-titre', 200], bio: ['Bio', 5000], instagram: ['Instagram', 300], facebook: ['Facebook', 300], website: ['Site web', 300], other_link: ['Autre lien', 300], video_url: ['Vidéo', 300] };
 const MODIF_GALERIE_MAX = 6;
 const MODIF_MEMBRES_MAX = 8;
 function contenuModifiable_(pole) { return !!TABS[pole] && pole !== 'Bénévole' && CATEGORIES.indexOf(pole) >= 0; }
@@ -3216,6 +3216,7 @@ function modifierContenuDossier_(data) {
       if (min && v.length < min) throw new Error('La présentation doit faire au moins ' + min + ' caractères (elle en fait ' + v.length + ').');
     }
     if (k === 'bio' && !v && avant) throw new Error('La bio ne peut pas être vide.');
+    if (k === 'name' && !v) throw new Error('Le nom de l’artiste ou du groupe ne peut pas être vide.');   // v3.118
     maj[k] = v; changements.push([MODIF_TEXTES[k][0], avant, v]);
   });
   // v3.118 : personnes du groupe. La personne peut modifier les bios, ajouter des personnes et en retirer.
@@ -3367,6 +3368,9 @@ function modifierContenuDossier_(data) {
     }
     updateExisting_(classeur, tab, maj);
     try { updateExisting_(classeur, 'Toutes les inscriptions', maj); } catch (errToutes) { Logger.log('Modif contenu : Toutes les inscriptions : ' + errToutes.message); }
+    if (maj.name) {   // v3.118 : le nouveau nom suit dans le Suivi (colonne Projet)
+      try { const sv = trouverSuivi_(d.id); if (sv && sv._row) feuilleSuivi_().getRange(sv._row, SUIVI_HEADERS.indexOf('Projet') + 1).setValue(maj.name); } catch (errS) { Logger.log('Modif contenu : Suivi : ' + errS.message); }
+    }
     const f = creerOnglet_(classeur, ONGLET_MODIFS, ['Date', 'Id', 'Pôle', 'Projet', 'Champ', 'Avant', 'Après', 'Par'], []);
     const quand = Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm');
     changements.forEach(function (c) { f.appendRow([quand, String(d.id), String(d.pole), String(d.projet || ''), c[0], c[1], c[2], 'Participant']); });
