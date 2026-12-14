@@ -3186,7 +3186,10 @@ function contenuResume_(d, ligne, lim, photos) {
     const nom = String(ligne['member_' + n + '_name'] || '').trim();
     if (nom) membres.push({ n: n, nom: nom, bio: String(ligne['member_' + n + '_bio'] || '').trim().slice(0, 5000), portrait: (photos.portraits || [])[membres.length] || '' });
   }
+  let dernier = 0;   // v3.118 : place libre pour ajouter des personnes (après la dernière remplie)
+  for (let n = 1; n <= MODIF_MEMBRES_MAX; n++) if (String(ligne['member_' + n + '_name'] || '').trim()) dernier = n;
   return { possible: true, modifiable: !lim.passee, limite: lim.texte, textes: textes, membres: membres, artiste: d.pole === 'Artiste', galerie_max: MODIF_GALERIE_MAX,
+    membres_ajout_max: MODIF_MEMBRES_MAX - dernier,
     presentation_min: PRESENTATION_MIN[d.pole] || 0 };
 }
 function imageJpegValide_(v) { return typeof v === 'string' && /^data:image\/jpeg;base64,/.test(v) && v.length > 200 && v.length < 4 * 1024 * 1024; }
@@ -3223,6 +3226,25 @@ function modifierContenuDossier_(data) {
     if (v === avant) return;
     if (!v) throw new Error('La bio de ' + ligne['member_' + n + '_name'] + ' ne peut pas être vide.');
     maj['member_' + n + '_bio'] = v; changements.push(['Bio de ' + ligne['member_' + n + '_name'], avant, v]);
+  });
+  // v3.118 : la personne peut ajouter elle-même de nouvelles personnes au groupe (nom + bio), à la suite des places remplies
+  const nouveaux = Array.isArray(textes.membres_nouveaux) ? textes.membres_nouveaux : [], placesNouveaux = [];
+  if (nouveaux.length) {
+    let dernier = 0;
+    for (let n = 1; n <= MODIF_MEMBRES_MAX; n++) if (String(ligne['member_' + n + '_name'] || '').trim()) dernier = n;
+    if (dernier + nouveaux.length > MODIF_MEMBRES_MAX) throw new Error('Le groupe est limité à ' + MODIF_MEMBRES_MAX + ' personnes.');
+    nouveaux.forEach(function (x, i) {
+      const nom = clean_(x && x.nom).slice(0, 120), bio = clean_(x && x.bio).slice(0, 5000);
+      if (!nom) throw new Error('Écris le nom de la nouvelle personne.');
+      if (!bio) throw new Error('Écris la bio de ' + nom + '.');
+      const n = dernier + 1 + i;
+      ligne['member_' + n + '_name'] = nom; ligne['member_' + n + '_bio'] = bio;   // pour que la suite (portraits) la reconnaisse
+      maj['member_' + n + '_name'] = nom; maj['member_' + n + '_bio'] = bio; placesNouveaux.push(n);
+      changements.push(['Nouvelle personne : ' + nom, '', bio]);
+    });
+  }
+  (Array.isArray(ph.portraits) ? ph.portraits : []).forEach(function (x) {   // portrait d'une nouvelle personne : « nouveau » = sa position dans la liste
+    if (x && x.nouveau !== undefined && x.nouveau !== null) { const k = parseInt(x.nouveau, 10); x.index = placesNouveaux[k] || 0; }
   });
   const principale = ph.principale ? String(ph.principale) : '';
   if (principale && !imageJpegValide_(principale)) throw new Error('La photo principale est illisible. Choisis-la à nouveau.');

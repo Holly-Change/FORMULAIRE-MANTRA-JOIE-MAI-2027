@@ -1155,7 +1155,7 @@ function cleStock(nom) { return nom + ':' + DOSSIER; }
    ne jamais les renommer sans changer le script Apps Script aussi.
    ================================================================ */
 const CONFIG = {
-  version:   'v3.117-2027',   // affiche en bas de page, doit correspondre au script
+  version:   'v3.118-2027',   // affiche en bas de page, doit correspondre au script
   festival:  'Festival Mantra Joie',
   scriptUrl: 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec',
   categories: ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'],
@@ -1576,8 +1576,27 @@ function construireTextesMc(c) {
   if (T.subtitle || c.artiste) z.appendChild(mcChamp('mc_t_subtitle', 'Sous-titre', T.subtitle, 0));
   if (T.bio) z.appendChild(mcChamp('mc_t_bio', 'Bio', T.bio, 6));
   (c.membres || []).forEach(m => z.appendChild(mcChamp('mc_m_' + m.n, 'Bio de ' + m.nom, m.bio, 5)));
+  const zn = document.createElement('div'); zn.id = 'mc-nouveaux'; z.appendChild(zn);   // v3.118 : nouvelles personnes du groupe
+  if (c.membres_ajout_max > 0) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-modif'; b.id = 'mc-ajouter-personne'; b.textContent = '+ Ajouter une personne au groupe'; b.addEventListener('click', mcAjouterPersonne); z.appendChild(b); }
   MC_LIENS.forEach(x => z.appendChild(mcChamp('mc_t_' + x[0], x[1], T[x[0]], 0)));
 }
+function mcLireNouveaux() { mc.nouveaux.forEach(p => { const a = $('mc_n_nom_' + p.id), b = $('mc_n_bio_' + p.id); if (a) p.nom = a.value; if (b) p.bio = b.value; }); }
+function dessinerNouveauxMc() {
+  const zn = $('mc-nouveaux'); if (!zn) return; zn.textContent = '';
+  mc.nouveaux.forEach((p, i) => {
+    const g = document.createElement('div'); g.className = 'recu-groupe';
+    const h = document.createElement('h4'); h.textContent = 'Nouvelle personne ' + (i + 1); g.appendChild(h);
+    g.appendChild(mcChamp('mc_n_nom_' + p.id, 'Nom', p.nom, 0));
+    g.appendChild(mcChamp('mc_n_bio_' + p.id, 'Bio', p.bio, 5));
+    const r = document.createElement('button'); r.type = 'button'; r.className = 'puce'; r.textContent = 'Retirer';
+    r.addEventListener('click', () => { mcLireNouveaux(); mc.nouveaux = mc.nouveaux.filter(x => x !== p); dessinerNouveauxMc(); dessinerPhotosMc(); });
+    g.appendChild(r); zn.appendChild(g);
+    $('mc_n_nom_' + p.id).addEventListener('input', e => { p.nom = e.target.value; });
+    $('mc_n_bio_' + p.id).addEventListener('input', e => { p.bio = e.target.value; });
+  });
+  const b = $('mc-ajouter-personne'); if (b) b.style.display = mc.nouveaux.length < (etat.recu.contenu.membres_ajout_max || 0) ? '' : 'none';
+}
+function mcAjouterPersonne() { mcLireNouveaux(); mc.nouveaux.push({ id: ++mc.compteur, nom: '', bio: '', portrait: null }); dessinerNouveauxMc(); dessinerPhotosMc(); const el = $('mc_n_nom_' + mc.compteur); if (el) el.focus(); }
 function mcFigure(src, legende, boutons) {
   const f = document.createElement('figure'); f.className = 'recu-photo';
   const im = document.createElement('img'); im.alt = legende; im.src = src; f.appendChild(im);
@@ -1595,9 +1614,10 @@ function dessinerPhotosMc() {
   mc.garder.forEach((id, i) => gg.appendChild(mcFigure(mcVignette(id), 'Galerie ' + (i + 1), [['Retirer', () => { mc.garder = mc.garder.filter(x => x !== id); dessinerPhotosMc(); }]])));
   mc.ajouter.forEach((x, i) => gg.appendChild(mcFigure(x.data, 'Nouvelle photo (pas encore enregistrée)', [['Retirer', () => { mc.ajouter.splice(i, 1); dessinerPhotosMc(); }]])));
   if (mc.garder.length + mc.ajouter.length < c.galerie_max) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn secondaire'; b.id = 'mc-ajouter-galerie'; b.textContent = '+ Ajouter une photo'; b.addEventListener('click', () => mcChoisir({ type: 'galerie', format: 'square' })); z.lastChild.appendChild(b); }
-  if ((c.membres || []).length) {
+  if ((c.membres || []).length || mc.nouveaux.length) {
     const gm = groupe('Portraits');
-    c.membres.forEach(m => { const nouveau = mc.portraits[m.n]; gm.appendChild(mcFigure(nouveau ? nouveau.data : (m.portrait ? mcVignette(m.portrait) : ''), (nouveau ? 'Nouveau portrait de ' : 'Portrait de ') + m.nom, [['Remplacer', () => mcChoisir({ type: 'portrait', n: m.n, nom: m.nom })]])); });
+    (c.membres || []).forEach(m => { const nouveau = mc.portraits[m.n]; gm.appendChild(mcFigure(nouveau ? nouveau.data : (m.portrait ? mcVignette(m.portrait) : ''), (nouveau ? 'Nouveau portrait de ' : 'Portrait de ') + m.nom, [['Remplacer', () => mcChoisir({ type: 'portrait', n: m.n, nom: m.nom })]])); });
+    mc.nouveaux.forEach((p, i) => { const nom = (p.nom || '').trim() || ('nouvelle personne ' + (i + 1)); gm.appendChild(mcFigure(p.portrait ? p.portrait.data : '', 'Portrait de ' + nom, [[p.portrait ? 'Remplacer' : 'Choisir', () => mcChoisir({ type: 'portrait', nouveau: p, nom: nom })]])); });
   }
 }
 function mcChoisir(cible) { mcCible = cible; const f = $('mc-fichier'); f.value = ''; f.click(); }
@@ -1619,6 +1639,7 @@ function mcValiderCadre() {
   const t = mcCible; if (!t || !recMc.actif) return;
   const original = copieSociale($('mc-img'));
   if (t.type === 'principale') { mc.principale = recMc.exporter(1200, 630, 200); mc.principaleOrig = original; }
+  else if (t.type === 'portrait' && t.nouveau) t.nouveau.portrait = { data: recMc.exporter(900, 900, 320), original: original };
   else if (t.type === 'portrait') mc.portraits[t.n] = { data: recMc.exporter(900, 900, 320), original: original };
   else { const f = FORMATS[t.format]; mc.ajouter.push({ data: recMc.exporter(f.w, f.h, 350), original: original, format: t.format }); }
   mcAnnulerCadre(); dessinerPhotosMc();
@@ -1626,10 +1647,10 @@ function mcValiderCadre() {
 function ouvrirModifContenu() {
   const c = (etat.recu || {}).contenu; if (!c || !c.possible || !c.modifiable) return;
   const PH = etat.recu.photos || {};
-  mc = { principale: null, principaleOrig: null, garder: (PH.galerie || []).slice(), ajouter: [], portraits: {} };
+  mc = { principale: null, principaleOrig: null, garder: (PH.galerie || []).slice(), ajouter: [], portraits: {}, nouveaux: [], compteur: 0 };
   mcCible = null; $('mc-recadreur').style.display = 'none'; $('erreur-modifc').classList.remove('visible'); $('mc-attente').style.display = 'none';
   $('mc-intro').textContent = 'Change ce qu’il faut, puis enregistre. Rien n’est supprimé : tes anciennes photos sont gardées. Ta référente est prévenue.' + (c.limite ? ' Tu peux modifier jusqu’au ' + c.limite + '.' : '');
-  construireTextesMc(c); dessinerPhotosMc(); aller('modifc');
+  construireTextesMc(c); dessinerNouveauxMc(); dessinerPhotosMc(); aller('modifc');
 }
 function contenuAEnvoyer() {
   const c = etat.recu.contenu, textes = {}, PH = etat.recu.photos || {};
@@ -1638,7 +1659,10 @@ function contenuAEnvoyer() {
   const photos = {};
   if (mc.principale) { photos.principale = mc.principale; photos.principale_originale = mc.principaleOrig; }
   if (mc.ajouter.length || mc.garder.length !== (PH.galerie || []).length) { photos.galerie_garder = mc.garder; photos.galerie_ajouter = mc.ajouter; }
+  mcLireNouveaux();
+  if (mc.nouveaux.length) textes.membres_nouveaux = mc.nouveaux.map(p => ({ nom: p.nom, bio: p.bio }));
   const ports = Object.keys(mc.portraits).map(n => ({ index: +n, data: mc.portraits[n].data, original: mc.portraits[n].original }));
+  mc.nouveaux.forEach((p, i) => { if (p.portrait) ports.push({ nouveau: i, data: p.portrait.data, original: p.portrait.original }); });
   if (ports.length) photos.portraits = ports;
   return { textes: textes, photos: photos };
 }
@@ -1646,6 +1670,8 @@ async function enregistrerModifContenu() {
   const c = etat.recu.contenu, env = contenuAEnvoyer();
   const pres = String(env.textes.post_content || '').trim();
   if (!pres) { erreur('modifc', 'La présentation ne peut pas être vide.'); return; }
+  const incomplet = (env.textes.membres_nouveaux || []).filter(p => !String(p.nom || '').trim() || !String(p.bio || '').trim())[0];
+  if (incomplet) { erreur('modifc', 'Pour chaque nouvelle personne, écris son nom et sa bio.'); return; }
   if (c.presentation_min && pres.length < c.presentation_min && pres !== (c.textes.post_content || '')) { erreur('modifc', 'La présentation doit faire au moins ' + c.presentation_min + ' caractères (elle en fait ' + pres.length + ').'); return; }
   const bouton = $('btn-mc-enregistrer'); bouton.disabled = true; $('mc-attente').style.display = 'block';
   try {
