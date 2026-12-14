@@ -1573,6 +1573,7 @@ function construireTextesMc(c) {
   const z = $('mc-textes'); z.textContent = '';
   const T = c.textes || {};
   z.appendChild(mcChamp('mc_t_name', 'Nom de l’artiste / du groupe', T.name, 0));   // v3.118
+  z.appendChild(mcChamp('mc_t_post_title', 'Titre de la page', T.post_title, 0));
   z.appendChild(mcChamp('mc_t_post_content', 'Présentation', T.post_content, 7));
   if (T.subtitle || c.artiste) z.appendChild(mcChamp('mc_t_subtitle', 'Sous-titre', T.subtitle, 0));
   if (T.bio) z.appendChild(mcChamp('mc_t_bio', 'Bio', T.bio, 6));
@@ -1588,6 +1589,22 @@ function construireTextesMc(c) {
   const zn = document.createElement('div'); zn.id = 'mc-nouveaux'; z.appendChild(zn);   // v3.118 : nouvelles personnes du groupe
   if (c.membres_ajout_max > 0) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-modif'; b.id = 'mc-ajouter-personne'; b.textContent = '+ Ajouter une personne au groupe'; b.addEventListener('click', mcAjouterPersonne); z.appendChild(b); }
   MC_LIENS.forEach(x => z.appendChild(mcChamp('mc_t_' + x[0], x[1], T[x[0]], 0)));
+  const titre = t => { const h = document.createElement('h4'); h.textContent = t; h.style.marginTop = '18px'; z.appendChild(h); };   // v3.118 : technique et contact
+  titre('Technique');
+  if (c.artiste) {
+    z.appendChild(mcChamp('mc_t_duration', 'Durée de la prestation', T.duration, 0));
+    z.appendChild(mcChamp('mc_t_people_on_stage', 'Personnes sur scène', T.people_on_stage, 0));
+    z.appendChild(mcChamp('mc_t_sound_connections', 'Instruments / micros / appareils', T.sound_connections, 4));
+    const cv = document.createElement('div'); cv.className = 'champ';
+    const lv = document.createElement('p'); lv.className = 'etiquette'; lv.textContent = 'Musiciens volants'; cv.appendChild(lv);
+    const lst = document.createElement('div'); lst.id = 'mc-volants'; lst.className = 'cases-liste'; cv.appendChild(lst); z.appendChild(cv);
+    construireVolants('mc-volants');
+    const choisis = String(T.flying_musicians || '').split(/\s*,\s*(?=Simon|Brice|Tainan|Férenz|Sito|Aucun)/);
+    lst.querySelectorAll('input').forEach(x => { x.checked = choisis.indexOf(x.value) >= 0; });
+  }
+  z.appendChild(mcChamp('mc_t_other_needs', 'Autres besoins / contraintes', T.other_needs, 4));
+  titre('Contact');
+  [['first_name', 'Prénom'], ['last_name', 'Nom'], ['phone', 'Téléphone'], ['email', 'Email']].forEach(x => z.appendChild(mcChamp('mc_t_' + x[0], x[1], T[x[0]], 0)));
 }
 function mcLireNouveaux() { mc.nouveaux.forEach(p => { const a = $('mc_n_nom_' + p.id), b = $('mc_n_bio_' + p.id); if (a) p.nom = a.value; if (b) p.bio = b.value; }); }
 function dessinerNouveauxMc() {
@@ -1664,6 +1681,7 @@ function ouvrirModifContenu() {
 function contenuAEnvoyer() {
   const c = etat.recu.contenu, textes = {}, PH = etat.recu.photos || {};
   Object.keys(c.textes || {}).forEach(k => { const el = $('mc_t_' + k); if (el) textes[k] = el.value; });
+  if ($('mc-volants')) { const v = volantsValeur('mc-volants'); if (v && v !== String((c.textes || {}).flying_musicians || '')) textes.volants = v; }
   const membres = {}; (c.membres || []).forEach(m => { const el = $('mc_m_' + m.n); if (el) membres[m.n] = el.value; }); textes.membres = membres;
   const photos = {};
   if (mc.principale) { photos.principale = mc.principale; photos.principale_originale = mc.principaleOrig; }

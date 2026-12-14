@@ -3172,7 +3172,7 @@ function completerDossier_(data) {
 // « Photos/Anciennes photos ». Chaque changement est noté dans « Modifications dossier » (avant / après), la référente est prévenue,
 // la fiche Google Doc est refaite. Le contrat et les autres documents ne se changent pas ici.
 // =====================================================================
-const MODIF_TEXTES = { name: ['Nom de l’artiste / du groupe', 200], post_content: ['Présentation', 5000], subtitle: ['Sous-titre', 200], bio: ['Bio', 5000], instagram: ['Instagram', 300], facebook: ['Facebook', 300], website: ['Site web', 300], other_link: ['Autre lien', 300], video_url: ['Vidéo', 300] };
+const MODIF_TEXTES = { name: ['Nom de l’artiste / du groupe', 200], post_title: ['Titre de la page', 200], duration: ['Durée de la prestation', 200], people_on_stage: ['Personnes sur scène', 50], sound_connections: ['Instruments / micros / appareils', 3000], other_needs: ['Autres besoins / contraintes', 3000], first_name: ['Prénom du contact', 100], last_name: ['Nom du contact', 100], phone: ['Téléphone', 40], email: ['Email', 200], post_content: ['Présentation', 5000], subtitle: ['Sous-titre', 200], bio: ['Bio', 5000], instagram: ['Instagram', 300], facebook: ['Facebook', 300], website: ['Site web', 300], other_link: ['Autre lien', 300], video_url: ['Vidéo', 300] };
 const MODIF_GALERIE_MAX = 6;
 const MODIF_MEMBRES_MAX = 8;
 function contenuModifiable_(pole) { return !!TABS[pole] && pole !== 'Bénévole' && CATEGORIES.indexOf(pole) >= 0; }
@@ -3181,6 +3181,7 @@ function contenuResume_(d, ligne, lim, photos) {
   if (!contenuModifiable_(d.pole)) return { possible: false };
   const textes = {};
   Object.keys(MODIF_TEXTES).forEach(function (k) { textes[k] = String(ligne[k] || '').trim().slice(0, MODIF_TEXTES[k][1]); });
+  textes.flying_musicians = String(ligne.flying_musicians || '').trim();   // v3.118 : modifiable aussi (artistes)
   const membres = [];
   for (let n = 1; n <= MODIF_MEMBRES_MAX; n++) {
     const nom = String(ligne['member_' + n + '_name'] || '').trim();
@@ -3217,6 +3218,8 @@ function modifierContenuDossier_(data) {
     }
     if (k === 'bio' && !v && avant) throw new Error('La bio ne peut pas être vide.');
     if (k === 'name' && !v) throw new Error('Le nom de l’artiste ou du groupe ne peut pas être vide.');   // v3.118
+    if (['first_name', 'last_name', 'phone', 'email'].indexOf(k) >= 0 && !v && avant) throw new Error(MODIF_TEXTES[k][0] + ' ne peut pas être vide.');
+    if (k === 'email' && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new Error('L’email n’est pas valide.');
     maj[k] = v; changements.push([MODIF_TEXTES[k][0], avant, v]);
   });
   // v3.118 : personnes du groupe. La personne peut modifier les bios, ajouter des personnes et en retirer.
@@ -3234,6 +3237,11 @@ function modifierContenuDossier_(data) {
   const debutNouveaux = (retirer.length ? garde.length : dernier) + 1;
   if (debutNouveaux - 1 + nouveaux.length > MODIF_MEMBRES_MAX) throw new Error('Le groupe est limité à ' + MODIF_MEMBRES_MAX + ' personnes.');
   const bioFinale = {};
+  if (Object.prototype.hasOwnProperty.call(textes, 'volants') && d.pole === 'Artiste') {   // v3.118 : musiciens volants
+    const avantV = String(ligne.flying_musicians || '').trim(), vv = volantsReponseValide_(textes.volants);
+    if (vv.erreur) throw new Error(vv.erreur);
+    if (vv.texte !== avantV) { maj.flying_musicians = vv.texte; changements.push(['Musiciens volants', avantV, vv.texte]); }
+  }
   const membresTextes = (textes.membres && typeof textes.membres === 'object') ? textes.membres : {};
   Object.keys(membresTextes).forEach(function (cle) {
     const n = parseInt(cle, 10);
@@ -3368,8 +3376,9 @@ function modifierContenuDossier_(data) {
     }
     updateExisting_(classeur, tab, maj);
     try { updateExisting_(classeur, 'Toutes les inscriptions', maj); } catch (errToutes) { Logger.log('Modif contenu : Toutes les inscriptions : ' + errToutes.message); }
-    if (maj.name) {   // v3.118 : le nouveau nom suit dans le Suivi (colonne Projet)
-      try { const sv = trouverSuivi_(d.id); if (sv && sv._row) feuilleSuivi_().getRange(sv._row, SUIVI_HEADERS.indexOf('Projet') + 1).setValue(maj.name); } catch (errS) { Logger.log('Modif contenu : Suivi : ' + errS.message); }
+    const versSuivi = [['name', 'Projet'], ['first_name', 'Prénom'], ['last_name', 'Nom'], ['email', 'Email']].filter(function (x) { return maj[x[0]] !== undefined; });
+    if (versSuivi.length) {   // v3.118 : le nom, le contact et l'email suivent dans le Suivi
+      try { const sv = trouverSuivi_(d.id); if (sv && sv._row) versSuivi.forEach(function (x) { feuilleSuivi_().getRange(sv._row, SUIVI_HEADERS.indexOf(x[1]) + 1).setValue(maj[x[0]]); }); } catch (errS) { Logger.log('Modif contenu : Suivi : ' + errS.message); }
     }
     const f = creerOnglet_(classeur, ONGLET_MODIFS, ['Date', 'Id', 'Pôle', 'Projet', 'Champ', 'Avant', 'Après', 'Par'], []);
     const quand = Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm');
