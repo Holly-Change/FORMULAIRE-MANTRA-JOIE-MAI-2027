@@ -5481,7 +5481,11 @@ function dessinerDetail(d, listes, mode) {
     // Trois onglets : le suivi, ce qui sert à la page du site, et les infos techniques.
     const panneaux = { suivi: el('div', 'onglet-contenu'), presentation: el('div', 'onglet-contenu'), technique: el('div', 'onglet-contenu') };
     [cs, emailsBoite].forEach((b) => panneaux.suivi.appendChild(b));
-    cartesExtra.forEach((c) => { const t = c.querySelector('h2').textContent; (t === 'Infos techniques' ? panneaux.technique : (t === 'Accueil et invité' ? panneaux.suivi : panneaux.presentation)).appendChild(c); });
+    cartesExtra.forEach((c) => {
+      const t = c.querySelector('h2').textContent;
+      if (t === 'Modifier le dossier') { panneaux.suivi.insertBefore(c, panneaux.suivi.firstChild); return; }   // v3.119 : tout en haut de « Suivi du dossier », bien visible
+      (t === 'Infos techniques' ? panneaux.technique : (t === 'Accueil et invité' ? panneaux.suivi : panneaux.presentation)).appendChild(c);
+    });
     panneaux.presentation.appendChild(cartePhotos);
     if (!panneaux.technique.childNodes.length) { const vide = carte('Infos techniques'); vide.appendChild(el('p', 'meta', "Aucune information technique n'a été donnée.")); panneaux.technique.appendChild(vide); }
     const barre = el('div', 'onglets'); barre.setAttribute('role', 'tablist');
