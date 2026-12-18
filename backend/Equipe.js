@@ -1721,7 +1721,8 @@ function eqDetailParticipant_(id, tab) {
     groupes: eqGroupes_(tab, o), suivi_id: suiviId, statuts: eqStatuts_(s),
     email_pret: suiviId ? eqEmailPret_(suiviId) : null, emails: suiviId ? eqHistorique_(suiviId) : [],
     marque: eqMarquePers_(o.email, o.phone, o.first_name, o.last_name, o.name),
-    modif: eqChampsModifiables_(tab, o, pole, suiviId)
+    modif: eqChampsModifiables_(tab, o, pole, suiviId),
+    fiche_a_refaire: eqFicheARefaire_(o.document_url, o.drive_folder)
   };
   return { ok: true, detail: detail, listes: SUIVI_LISTES, mode: eqConfig_().mode };
 }
@@ -3395,6 +3396,18 @@ function eqChampsModifiables_(tab, o, pole, suiviId) {
   });
   if (pole === 'Artiste' && cles.indexOf('flying_musicians') >= 0) champs.push({ cle: 'volants', label: 'Musiciens volants (des noms, ou « Aucun »)', valeur: String(o.flying_musicians || ''), long: false, max: 500 });
   return champs;
+}
+
+// v3.119 : le PDF est à refaire quand il manque, ou quand la fiche Google Doc a été changée après lui (correction à la main).
+function eqFicheARefaire_(urlFiche, urlDossier) {
+  try {
+    const idDoc = idDocDepuisUrl_(urlFiche);
+    if (!idDoc || !urlDossier) return false;
+    const doc = DriveApp.getFileById(idDoc);
+    const it = folderFromUrl_(urlDossier).getFilesByName(doc.getName() + '.pdf');
+    if (!it.hasNext()) return true;
+    return doc.getLastUpdated().getTime() > it.next().getLastUpdated().getTime() + 120000;
+  } catch (err) { return false; }
 }
 
 // v3.119 : une référente modifie le dossier final reçu (textes, technique, musiciens volants, contact). La fiche et son PDF sont refaits.

@@ -841,6 +841,12 @@ li .ico-btn img { width: 24px; height: 24px; }
 .autres-statuts select { -webkit-appearance: none; appearance: none; cursor: pointer; font-weight: 700; font-size: 1rem; padding: 11px 52px 11px 14px; border: 2px solid #6E5BD0; background-color: #fff; box-shadow: 0 2px 0 rgba(110, 91, 208, .18);
   background-image: linear-gradient(#6E5BD0, #6E5BD0), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'><path d='M2 2l6 6 6-6' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   background-repeat: no-repeat; background-position: right 0 top 0, right 14px center; background-size: 40px 100%, 16px 10px; }
+/* v3.119 : la liste « Changer de pôle » a la même allure que les listes du suivi */
+#changer-pole-choix { -webkit-appearance: none; appearance: none; cursor: pointer; font: inherit; font-weight: 700; font-size: 1rem; width: 100%; max-width: 420px; color: var(--navy); padding: 11px 52px 11px 14px; border: 2px solid #6E5BD0; border-radius: 12px; background-color: #fff; box-shadow: 0 2px 0 rgba(110, 91, 208, .18); margin: 6px 0 10px;
+  background-image: linear-gradient(#6E5BD0, #6E5BD0), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'><path d='M2 2l6 6 6-6' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat; background-position: right 0 top 0, right 14px center; background-size: 40px 100%, 16px 10px; }
+#changer-pole-choix:hover { background-color: #FBF8FF; box-shadow: 0 3px 10px rgba(110, 91, 208, .28); }
+#changer-pole-choix:focus-visible { outline: 3px solid #1FA8C3; outline-offset: 2px; }
 .autres-statuts select:hover:not([disabled]) { background-color: #FBF8FF; box-shadow: 0 3px 10px rgba(110, 91, 208, .28); }
 .autres-statuts select:focus-visible { outline: 3px solid #1FA8C3; outline-offset: 2px; }
 .autres-statuts select.etat-ok { background-color: #E6F6EC; border-color: #2F9E5B; color: #14532D; }
@@ -4800,6 +4806,7 @@ function carteModifierDossier(d) {
   const modif = el('button', 'btn', '✏️ Modifier le dossier'); modif.type = 'button'; modif.id = 'dossier-modifier';
   const refaire = el('button', 'btn btn-doux-clair', '🔄 Refaire la fiche et le PDF'); refaire.type = 'button'; refaire.id = 'fiche-refaire';
   const zone = el('div', 'accueil-editeur'); zone.hidden = true;
+  const alertePdf = el('p', 'message ko');
   const ouvrirPdf = (url) => { if (url) d.fiche_pdf = url; };
   modif.addEventListener('click', () => {
     zone.textContent = ''; zone.hidden = false; modif.hidden = true; refaire.hidden = true; st.textContent = '';
@@ -4828,7 +4835,8 @@ function carteModifierDossier(d) {
       if (sessionExpiree(rep)) return;
       if (rep && rep.ok) {
         (d.modif || []).forEach((c) => { if (envoi[c.cle] !== undefined) c.valeur = envoi[c.cle]; });
-        zone.hidden = true; modif.hidden = false; refaire.hidden = false;
+        zone.hidden = true; modif.hidden = false; refaire.hidden = !!rep.fiche_refaite;
+        if (!rep.fiche_refaite && !refaire.parentNode) boite.insertBefore(refaire, st);
         st.textContent = rep.fiche_refaite ? 'Enregistré. La fiche et le PDF sont à jour (même lien). Recharge la fiche pour voir les nouvelles infos.' : 'Enregistré, mais la fiche n’a pas pu être refaite : appuie sur « Refaire la fiche et le PDF ».';
       } else st.textContent = (rep && rep.error) || "L'enregistrement n'a pas pu se faire.";
     });
@@ -4840,11 +4848,14 @@ function carteModifierDossier(d) {
     try { rep = await appel({ op: 'fiche_refaire', token: jeton, id: d.id }, 120000); } catch (e) { rep = null; }
     refaire.disabled = false;
     if (sessionExpiree(rep)) return;
-    if (rep && rep.ok) { ouvrirPdf(rep.fiche_pdf); st.textContent = 'La fiche et le PDF sont refaits avec les infos du Sheet (même lien).'; }
+    if (rep && rep.ok) { ouvrirPdf(rep.fiche_pdf); refaire.hidden = true; alertePdf.hidden = true; st.textContent = 'La fiche et le PDF sont refaits avec les infos du Sheet (même lien).'; }
     else st.textContent = (rep && rep.error) || 'La fiche n’a pas pu être refaite.';
   });
   if (d.modif && d.modif.length) boite.appendChild(modif);
-  boite.appendChild(refaire); boite.appendChild(st); boite.appendChild(zone);
+  if (d.fiche_a_refaire) {   // seulement quand il sert : PDF absent, ou fiche changée à la main après le PDF
+    alertePdf.textContent = 'Le PDF n’est plus à jour avec la fiche.'; boite.appendChild(alertePdf);
+    boite.appendChild(refaire);
+  } boite.appendChild(st); boite.appendChild(zone);
   return boite;
 }
 // v3.116 : carte « Changer de pôle » en bas de chaque fiche (candidature ET participant). On choisit le pôle, on VOIT ce qui manquera, puis on valide.
@@ -5483,7 +5494,7 @@ function dessinerDetail(d, listes, mode) {
     [cs, emailsBoite].forEach((b) => panneaux.suivi.appendChild(b));
     cartesExtra.forEach((c) => {
       const t = c.querySelector('h2').textContent;
-      if (t === 'Modifier le dossier') { panneaux.suivi.insertBefore(c, panneaux.suivi.firstChild); return; }   // v3.119 : tout en haut de « Suivi du dossier », bien visible
+      if (t === 'Modifier le dossier') { panneaux.suivi.appendChild(c); return; }   // v3.119 : en bas de « Suivi du dossier » (outil de l'organisatrice)
       (t === 'Infos techniques' ? panneaux.technique : (t === 'Accueil et invité' ? panneaux.suivi : panneaux.presentation)).appendChild(c);
     });
     panneaux.presentation.appendChild(cartePhotos);
