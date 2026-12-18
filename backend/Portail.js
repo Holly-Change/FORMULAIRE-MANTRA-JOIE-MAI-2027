@@ -163,7 +163,7 @@ const TEXTES_DEFAUT = [
   ['benevole_contrat', '{edition} • Ton contrat de bénévolat ✍️',
     "Bonjour {prenom},\n\nVoici ton contrat de bénévolat, en pièce jointe. Lis-le, puis signe-le en le faisant précéder de la mention « Lu et approuvé ».\n\nQuand c'est signé, envoie-le ici (une photo ou un PDF suffit) :\n[Envoyer mon contrat signé]({lien_contrat_benevole})\n\nMerci pour ton énergie 💛\n\nL'équipe du {edition} 🌈"],
 ['benevole_planning', '{edition} • Ton planning de bénévole 📅',
-    "Bonjour {prenom},\n\n**Voici ton planning de bénévole** 📅\n\n{planning}\n\nRendez-vous 15 minutes avant chaque créneau.\n\n📎 Le fichier joint ajoute tous tes créneaux à ton agenda (téléphone ou ordinateur), avec un rappel une heure avant.\n§facultatif Groupe WhatsApp des bénévoles : [Rejoindre le groupe]({lien_whatsapp})\n§facultatif Un empêchement ? Écris-nous : {contact_benevoles}\n\nMerci pour ton énergie 💛\n\nL'équipe du {edition} 🌈"],
+    "Bonjour {prenom},\n\n§facultatif 📞 **Une question, un empêchement ? Écris à : {contact_benevoles}**\n\n**Voici ton planning de bénévole** 📅\n\n{planning}\n\nRendez-vous 15 minutes avant chaque créneau.\n\n📎 Le fichier joint ajoute tous tes créneaux à ton agenda (téléphone ou ordinateur), avec un rappel une heure avant.\n§facultatif Groupe WhatsApp des bénévoles : [Rejoindre le groupe]({lien_whatsapp})\n\nMerci pour ton énergie 💛\n\nL'équipe du {edition} 🌈"],
   ['completer_pole', '{edition} • Il nous manque quelques informations pour ton dossier',
     "Bonjour {prenom},\n\nTon dossier « {projet} » est maintenant dans le pôle {pole}, et ce pôle demande quelques informations en plus.\n\n**Il manque :**\n{liste_manquant}\n\nC'est rapide : ton lien personnel ouvre ton dossier et te montre seulement les questions qui manquent.\n\n[Compléter mon dossier]({lien_final})\n\nMerci 💛\nL'équipe du festival"],
   ['benevole_contrat_relance', '{edition} • Il manque ton contrat signé ✍️',
@@ -3149,7 +3149,7 @@ function completerDossier_(data) {
     updateExisting_(classeur, tab, maj);
     const f = creerOnglet_(classeur, ONGLET_MODIFS, ['Date', 'Id', 'Pôle', 'Projet', 'Champ', 'Avant', 'Après', 'Par'], []);
     const quand = Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm');
-    changements.forEach(function (c) { f.appendRow([quand, String(d.id), String(d.pole), String(d.projet || ''), c[0], c[1], c[2], 'Participant']); });
+    changements.forEach(function (c) { f.appendRow([quand, String(d.id), String(d.pole), String(d.projet || ''), c[0], c[1], c[2], equipe ? String(equipe.qui || 'Équipe') : 'Participant']); });
     const fraiche = existingRow_(classeur, tab, d.id);
     try { documentUrl = createSummary_(folderFromUrl_(fraiche.drive_folder), fraiche, null, classeur, tab) || ''; } catch (errDoc) { Logger.log('Compléter : fiche : ' + errDoc.message); }
     if (documentUrl && documentUrl !== String(ligne.document_url || '')) {
@@ -3161,7 +3161,7 @@ function completerDossier_(data) {
     if (suivi && String(suivi['Dossier final']) === 'À compléter' && !champsAcompleter_(d.pole, fraiche).length) feuilleSuivi_().getRange(suivi._row, SUIVI_HEADERS.indexOf('Dossier final') + 1).setValue('Reçu');
   } finally { verrou.releaseLock(); }
   memoVider_();
-  try { prevenirReferenteContenu_(d, changements, documentUrl || String(ligne.document_url || '')); } catch (errMail) { Logger.log('Compléter : email référente : ' + errMail.message); }
+  if (!equipe) try { prevenirReferenteContenu_(d, changements, documentUrl || String(ligne.document_url || '')); } catch (errMail) { Logger.log('Compléter : email référente : ' + errMail.message); }
   return { ok: true, date: Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm'), recu: dossierRecuResume_(d) };
 }
 
@@ -3194,15 +3194,16 @@ function contenuResume_(d, ligne, lim, photos) {
     presentation_min: PRESENTATION_MIN[d.pole] || 0 };
 }
 function imageJpegValide_(v) { return typeof v === 'string' && /^data:image\/jpeg;base64,/.test(v) && v.length > 200 && v.length < 4 * 1024 * 1024; }
-function modifierContenuDossier_(data) {
-  const d = dossierPourJeton_(clean_(data.token));
+// v3.119 : equipe = { d, qui } quand une référente modifie depuis le Portail (pas de lien, pas de date limite, pas d'email à la référente).
+function modifierContenuDossier_(data, equipe) {
+  const d = equipe ? equipe.d : dossierPourJeton_(clean_(data.token));
   if (!d) throw new Error("Ce lien n'est plus valide. Demande un nouveau lien à ta référente.");
   if (!contenuModifiable_(d.pole)) throw new Error("Cette modification n'est pas prévue pour ton pôle. Écris à ta référente.");
   const tab = TABS[d.pole], classeur = classeur_();
   const ligne = existingRow_(classeur, tab, d.id);
   if (!ligne) throw new Error("Ton dossier final n'est pas encore reçu : remplis-le d'abord.");
   const lim = limiteModifAccueil_(d.pole);
-  if (lim.passee) throw new Error('Les modifications sont closes depuis le ' + lim.texte + '. Écris à ta référente.');
+  if (lim.passee && !equipe) throw new Error('Les modifications sont closes depuis le ' + lim.texte + '. Écris à ta référente.');
   const textes = (data.textes && typeof data.textes === 'object') ? data.textes : {};
   const ph = (data.photos && typeof data.photos === 'object') ? data.photos : {};
   const changements = [], maj = { submission_id: d.id };
@@ -3382,7 +3383,7 @@ function modifierContenuDossier_(data) {
     }
     const f = creerOnglet_(classeur, ONGLET_MODIFS, ['Date', 'Id', 'Pôle', 'Projet', 'Champ', 'Avant', 'Après', 'Par'], []);
     const quand = Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm');
-    changements.forEach(function (c) { f.appendRow([quand, String(d.id), String(d.pole), String(d.projet || ''), c[0], c[1], c[2], 'Participant']); });
+    changements.forEach(function (c) { f.appendRow([quand, String(d.id), String(d.pole), String(d.projet || ''), c[0], c[1], c[2], equipe ? String(equipe.qui || 'Équipe') : 'Participant']); });
     // la fiche Google Doc est refaite avec ce qui est maintenant dans le Sheet et dans Drive
     const fraiche = existingRow_(classeur, tab, d.id);
     try { documentUrl = createSummary_(folder, fraiche, null, classeur, tab) || ''; } catch (errDoc) { Logger.log('Modif contenu : fiche : ' + errDoc.message); }
@@ -3392,7 +3393,7 @@ function modifierContenuDossier_(data) {
     }
     try { mediaSynchroniserDossier_(folder, fraiche, d.pole); } catch (errMedia) { Logger.log('Modif contenu : médias : ' + errMedia.message); }
   } finally { verrou.releaseLock(); }
-  try { prevenirReferenteContenu_(d, changements, documentUrl || String(ligne.document_url || '')); } catch (errMail) { Logger.log('Modif contenu : email référente : ' + errMail.message); }
+  if (!equipe) try { prevenirReferenteContenu_(d, changements, documentUrl || String(ligne.document_url || '')); } catch (errMail) { Logger.log('Modif contenu : email référente : ' + errMail.message); }
   return { ok: true, date: Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm'), fiche_refaite: !!documentUrl, recu: dossierRecuResume_(d) };
 }
 function prevenirReferenteContenu_(d, changements, urlFiche) {

@@ -379,7 +379,7 @@ function eqPoleDe_(op, data) {
   if ((op === 'photos_list' || op === 'photo' || op === 'photo_hd') && type === 'benevole') return 'Bénévoles';
   if (op === 'creer_suivi' && genre === 'participant') return eqPoleDeOnglet_(tab);
   if (op === 'creer_suivi' && genre === 'benevole') return 'Bénévoles';
-  if (op === 'accueil_modifier' || op === 'profil_corbeille' || op === 'dossier_lien_equipe' || op === 'pole_changer' || op === 'pole_apercu') return eqPoleDePersonne_(id);
+  if (op === 'accueil_modifier' || op === 'profil_corbeille' || op === 'dossier_lien_equipe' || op === 'pole_changer' || op === 'pole_apercu' || op === 'dossier_modifier_equipe' || op === 'fiche_refaire') return eqPoleDePersonne_(id);
   if (!eqIdValide_(id)) return '';
   const s = trouverSuivi_(id);
   if (s) return eqPoleNom_(s['Pôle']);
@@ -580,7 +580,7 @@ function eqPermission_(sess, op, data) {
   if (op === 'email_exemple' || op === 'email_test_moi' || op === 'formulaires_verifier') return CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux voir que les formulaires de ton pôle.');
   if (op === 'texte_ecrire') return data.pole && CATEGORIES.indexOf(clean_(data.pole)) >= 0 && eqPeutPole_(sess, clean_(data.pole)) ? null : interdit('Tu ne peux modifier que les textes de ton pôle.');
   if (op === 'iban_lire') return null;   // la porte de l'IBAN est plus bas : administrateur uniquement pour une référente
-  const concernes = ['pole_changer', 'pole_apercu', 'accueil_modifier', 'profil_corbeille', 'dossier_lien_equipe', 'detail', 'status', 'detail_participant', 'detail_benevole', 'benevole_contrat_relancer', 'benevole_pole_definitif', 'intervention_decider', 'creer_suivi', 'photos_list', 'photo', 'photo_hd', 'send_email', 'email_reessayer', 'send_libre', 'fichier_ouvrir', 'contrat_envoyer', 'personne_ajouter', 'contrat_personne_televerser', 'contrat_personne_retirer'];
+  const concernes = ['dossier_modifier_equipe', 'fiche_refaire', 'pole_changer', 'pole_apercu', 'accueil_modifier', 'profil_corbeille', 'dossier_lien_equipe', 'detail', 'status', 'detail_participant', 'detail_benevole', 'benevole_contrat_relancer', 'benevole_pole_definitif', 'intervention_decider', 'creer_suivi', 'photos_list', 'photo', 'photo_hd', 'send_email', 'email_reessayer', 'send_libre', 'fichier_ouvrir', 'contrat_envoyer', 'personne_ajouter', 'contrat_personne_televerser', 'contrat_personne_retirer'];
   if (concernes.indexOf(op) >= 0) return eqPeutPole_(sess, eqPoleDe_(op, data)) ? null : interdit("Cette personne n'est pas dans ton pôle.");
   if (EQ_OPS_ADMIN.indexOf(op) >= 0) return null;   // l'administration a son propre mot de passe
   return interdit();   // tout ce qui n'est pas prévu pour une référente lui est refusé
@@ -804,7 +804,7 @@ function bplanIcs_(creneaux, prenom, contact) {
       'DTSTART:' + d + 'T' + deb, 'DTEND:' + finJour + 'T' + c.fin.replace(':', '') + '00',
       'SUMMARY:' + bplanIcsTexte_((c.chantier ? 'Chantier · ' : 'Bénévole · ') + c.equipe + ' · ' + nomFestival),
       'LOCATION:' + bplanIcsTexte_(c.lieu || nomFestival),
-      'DESCRIPTION:' + bplanIcsTexte_((c.lieu ? 'Rendez-vous : ' + c.lieu + ', 15 minutes avant.\n' : '') + (c.notes ? c.notes + '\n' : '') + (contact ? 'Un souci ? ' + contact : '')),
+      'DESCRIPTION:' + bplanIcsTexte_((contact ? 'Une question, un souci ? ' + contact + '\n' : '') + (c.lieu ? 'Rendez-vous : ' + c.lieu + ', 15 minutes avant.\n' : '') + (c.notes ? c.notes : '')),
       'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:' + bplanIcsTexte_('Dans une heure : ' + c.equipe), 'END:VALARM', 'END:VEVENT');
   });
   l.push('END:VCALENDAR');
@@ -1038,6 +1038,8 @@ function equipe_(data) {
   if (op === 'pole_apercu') return eqPoleApercu_(clean_(data.id), clean_(data.pole));
   if (op === 'pole_changer') return eqVerrouille_(function () { return eqPoleChanger_(clean_(data.id), clean_(data.pole), sess); });
   if (op === 'accueil_modifier') return eqVerrouille_(function () { return eqAccueilModifier_(clean_(data.id), data.accueil); });
+  if (op === 'dossier_modifier_equipe') return eqDossierModifier_(clean_(data.id), data.textes, sess);   // v3.119 (verrou pris dans modifierContenuDossier_)
+  if (op === 'fiche_refaire') return eqVerrouille_(function () { return eqFicheRefaire_(clean_(data.id)); });   // v3.119
   if (op === 'profil_corbeille') return eqVerrouille_(function () { return eqProfilSupprimer_(clean_(data.id), data.confirmation, { corbeille: true }); });
   if (op === 'benevole_pole_definitif') return eqVerrouille_(function () { return eqPoleDefinitif_(clean_(data.id), data.pole); });
   if (op === 'personne_ajouter') return eqVerrouille_(function () { return eqPersonneAjouter_(data); });
@@ -1718,7 +1720,8 @@ function eqDetailParticipant_(id, tab) {
     accueil: String(o.accueil || ''), accueil_data: eqJsonSur_(o.accueil_data), accueil_possible: tab === 'Artistes' || tab === 'Ateliers',
     groupes: eqGroupes_(tab, o), suivi_id: suiviId, statuts: eqStatuts_(s),
     email_pret: suiviId ? eqEmailPret_(suiviId) : null, emails: suiviId ? eqHistorique_(suiviId) : [],
-    marque: eqMarquePers_(o.email, o.phone, o.first_name, o.last_name, o.name)
+    marque: eqMarquePers_(o.email, o.phone, o.first_name, o.last_name, o.name),
+    modif: eqChampsModifiables_(tab, o, pole, suiviId)
   };
   return { ok: true, detail: detail, listes: SUIVI_LISTES, mode: eqConfig_().mode };
 }
@@ -3196,7 +3199,7 @@ function eqLicenceEcrire_(d) {
 }
 // ---------- Éditions : une édition = son Sheet, son dossier Drive, ses réglages et ses inscriptions. Une édition archivée se lit, elle ne s'écrit plus. ----------
 const EQ_STATUTS_EDITION = ['brouillon', 'ouverte', 'fermee', 'archivee'];
-const EQ_OPS_ECRITURE = ['pole_changer', 'sousref_creer', 'sousref_modifier', 'sousref_inviter', 'sousref_reinitialiser', 'sousref_supprimer', 'bplan_creneau_ecrire', 'bplan_creneau_supprimer', 'bplan_affecter', 'bplan_envoyer', 'creneau_ecrire', 'creneau_supprimer', 'lieu_ecrire', 'lieu_supprimer', 'info_ecrire', 'info_supprimer', 'contact_ecrire', 'contact_supprimer', 'programme_publier', 'invitations_envoyer', 'status', 'send_email', 'send_libre', 'email_reessayer', 'personne_ajouter', 'creer_suivi', 'pole_ecrire', 'reglages_ecrire', 'texte_ecrire', 'donnees_ecrire', 'contrat_envoyer', 'contrat_personne_retirer', 'contrat_personne_televerser', 'profil_supprimer', 'benevole_pole_definitif', 'intervention_decider', 'benevole_contrat_relancer', 'valeurs_validees_appliquer', 'volants_copier', 'nouvelle_edition', 'sauvegarde_restaurer'];
+const EQ_OPS_ECRITURE = ['dossier_modifier_equipe', 'fiche_refaire', 'pole_changer', 'sousref_creer', 'sousref_modifier', 'sousref_inviter', 'sousref_reinitialiser', 'sousref_supprimer', 'bplan_creneau_ecrire', 'bplan_creneau_supprimer', 'bplan_affecter', 'bplan_envoyer', 'creneau_ecrire', 'creneau_supprimer', 'lieu_ecrire', 'lieu_supprimer', 'info_ecrire', 'info_supprimer', 'contact_ecrire', 'contact_supprimer', 'programme_publier', 'invitations_envoyer', 'status', 'send_email', 'send_libre', 'email_reessayer', 'personne_ajouter', 'creer_suivi', 'pole_ecrire', 'reglages_ecrire', 'texte_ecrire', 'donnees_ecrire', 'contrat_envoyer', 'contrat_personne_retirer', 'contrat_personne_televerser', 'profil_supprimer', 'benevole_pole_definitif', 'intervention_decider', 'benevole_contrat_relancer', 'valeurs_validees_appliquer', 'volants_copier', 'nouvelle_edition', 'sauvegarde_restaurer'];
 function eqEditionsLire_() {
   return { ok: true, courante: edition_().id, defaut: editionParDefaut_().id, editions: editionsLire_().map(function (x) { return { id: x.id, nom: x.nom, statut: x.statut, creee: x.creee || '' }; }) };
 }
@@ -3382,6 +3385,49 @@ function eqProfilRestaurer_(id) {
 // =====================================================================
 // ACCUEIL ET INVITÉ MODIFIÉS PAR LA RÉFÉRENTE (v3.71) : même contrôle que le formulaire, sans date limite.
 // =====================================================================
+// v3.119 : les champs du dossier final qu'une référente peut corriger (ceux de l'onglet de la personne), avec leur valeur actuelle.
+const EQ_MODIF_LONGS = ['post_content', 'bio', 'sound_connections', 'other_needs'];
+function eqChampsModifiables_(tab, o, pole, suiviId) {
+  if (!suiviId || !contenuModifiable_(pole)) return [];
+  const cles = columnsFor_(tab).map(function (c) { return c.key; });
+  const champs = Object.keys(MODIF_TEXTES).filter(function (k) { return cles.indexOf(k) >= 0; }).map(function (k) {
+    return { cle: k, label: MODIF_TEXTES[k][0], valeur: String(o[k] == null ? '' : o[k]), long: EQ_MODIF_LONGS.indexOf(k) >= 0, max: MODIF_TEXTES[k][1] };
+  });
+  if (pole === 'Artiste' && cles.indexOf('flying_musicians') >= 0) champs.push({ cle: 'volants', label: 'Musiciens volants (des noms, ou « Aucun »)', valeur: String(o.flying_musicians || ''), long: false, max: 500 });
+  return champs;
+}
+
+// v3.119 : une référente modifie le dossier final reçu (textes, technique, musiciens volants, contact). La fiche et son PDF sont refaits.
+function eqDossierCible_(id) {
+  if (!eqIdValide_(id)) return null;
+  const s = trouverSuivi_(id);
+  if (!s || !contenuModifiable_(s['Pôle'])) return null;
+  return { id: id, pole: s['Pôle'], projet: s['Projet'], prenom: s['Prénom'], nom: s['Nom'], email: s['Email'] };
+}
+function eqDossierModifier_(id, textes, sess) {
+  const d = eqDossierCible_(id);
+  if (!d) return { ok: false, error: 'Dossier introuvable ou non modifiable.' };
+  const t = (textes && typeof textes === 'object') ? textes : {}, propres = {};
+  Object.keys(MODIF_TEXTES).forEach(function (k) { if (Object.prototype.hasOwnProperty.call(t, k)) propres[k] = t[k]; });
+  if (Object.prototype.hasOwnProperty.call(t, 'volants')) propres.volants = t.volants;
+  try {
+    const r = modifierContenuDossier_({ textes: propres, photos: {} }, { d: d, qui: String((sess && sess.nom) || 'Équipe') });
+    return { ok: true, fiche_refaite: !!r.fiche_refaite };
+  } catch (err) { return { ok: false, error: err.message }; }
+}
+// v3.119 : refaire la fiche et son PDF (même lien) avec ce qui est dans le Sheet, après une correction à la main.
+function eqFicheRefaire_(id) {
+  const d = eqDossierCible_(id);
+  if (!d) return { ok: false, error: 'Dossier introuvable.' };
+  const tab = TABS[d.pole], classeur = classeur_();
+  const ligne = existingRow_(classeur, tab, id);
+  if (!ligne) return { ok: false, error: "Le dossier final n'est pas encore reçu." };
+  try {
+    const url = reconstruireUneFiche_(classeur, tab, ligne);
+    return url ? { ok: true, fiche: url, fiche_pdf: lienPdfFiche_(url, ligne.drive_folder) } : { ok: false, error: 'La fiche n’a pas pu être refaite. Réessaie dans un instant.' };
+  } catch (err) { return { ok: false, error: err.message }; }
+}
+
 function eqAccueilModifier_(id, accueil) {
   if (!eqIdValide_(id)) return { ok: false, error: 'Participant inconnu.' };
   let tab = '', o = null;

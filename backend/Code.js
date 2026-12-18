@@ -111,7 +111,7 @@ function clesDeEdition_(props, prefixes) {
   });
 }
 
-const VERSION = 'v3.118-2027';
+const VERSION = 'v3.119-2027';
 
 const CATEGORIES = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 
@@ -1822,14 +1822,33 @@ const DOC_ASSET_CACHE_ = {};
 
 // ---------- PDF de la fiche, à côté du Google Doc (s'ouvre bien partout, y compris sur téléphone) ----------
 // Ne bloque jamais la création de la fiche : en cas d'erreur, on garde seulement le Doc.
+// v3.119 : le PDF garde le même fichier (donc le même lien) : seul son contenu est remplacé (service avancé Drive).
+// Si le Doc a changé de nom, l'ancien PDF (nom de l'ancien Doc) est repris et renommé. Si le remplacement échoue, on revient à l'ancienne façon.
 function exporterFichePdf_(docId, folder) {
   try {
     const source = DriveApp.getFileById(docId);
     const nom = source.getName() + '.pdf';
+    const blob = source.getAs('application/pdf').setName(nom);
+    const props = PropertiesService.getScriptProperties(), cle = 'pdf_fiche_' + docId;
+    let pdf = null;
+    try { const id = props.getProperty(cle); if (id) { const f = DriveApp.getFileById(id); if (!f.isTrashed()) pdf = f; } } catch (errId) { pdf = null; }
+    if (!pdf) { const it = folder.getFilesByName(nom); if (it.hasNext()) pdf = it.next(); }
+    if (pdf) {
+      try {
+        Drive.Files.update({ name: nom }, pdf.getId(), blob);
+        props.setProperty(cle, pdf.getId());
+        const doublons = folder.getFilesByName(nom);
+        while (doublons.hasNext()) { const x = doublons.next(); if (x.getId() !== pdf.getId()) x.setTrashed(true); }
+        return pdf.getUrl();
+      } catch (errMaj) {
+        console.log('PDF non remplacé sur place, nouveau fichier : ' + (errMaj && errMaj.message ? errMaj.message : errMaj));
+      }
+    }
     const anciens = folder.getFilesByName(nom);
     while (anciens.hasNext()) anciens.next().setTrashed(true);   // une fiche reconstruite remplace son ancien PDF
-    const blob = source.getAs('application/pdf').setName(nom);
-    return folder.createFile(blob).getUrl();
+    const neuf = folder.createFile(blob);
+    try { props.setProperty(cle, neuf.getId()); } catch (errP) { /* sans effet */ }
+    return neuf.getUrl();
   } catch (err) {
     console.log('PDF de la fiche non créé : ' + (err && err.message ? err.message : err));
     return '';

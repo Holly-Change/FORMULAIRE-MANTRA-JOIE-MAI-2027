@@ -1138,7 +1138,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.118-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.119-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -1438,6 +1438,7 @@ function bplanEtat(c) { const n = c.benevoles.length; return n >= c.places ? 'ok
 function bplanTexteWhatsApp(equipe, jour) {
   const cr = bplanDonnees.creneaux.filter((c) => c.jour === jour && c.equipe === equipe);
   const lignes = ['📅 Planning ' + equipe + ' : ' + bplanJourLong(jour)];
+  if (bplanDonnees.contact) lignes.push('📞 Une question, un souci ? Écris à ' + bplanDonnees.contact + '.');   // v3.119 : le contact en haut, bien visible
   cr.forEach((c) => {
     const noms = c.benevoles.map(bplanPrenom).join(', '), libres = c.places - c.benevoles.length;
     const horaire = bplanH(c.debut) + ' à ' + bplanH(c.fin);
@@ -1446,7 +1447,6 @@ function bplanTexteWhatsApp(equipe, jour) {
   });
   const lieux = cr.map((c) => c.lieu).filter((x, i, t) => x && t.indexOf(x) === i);
   if (lieux.length) lignes.push('📍 Rendez-vous : ' + lieux.join(', ') + ', 15 min avant.');
-  if (bplanDonnees.contact) lignes.push('Un souci ? Écris à ' + bplanDonnees.contact + '.');
   lignes.push('👤 Ton planning perso : ton lien reçu par email');
   return lignes.join('\n');
 }
@@ -4791,6 +4791,62 @@ function carteAccueil(d) {
   boite.appendChild(modif); boite.appendChild(st); boite.appendChild(zone);
   return boite;
 }
+// v3.119 : « Modifier le dossier » : la référente corrige les textes, la technique, les musiciens volants ou le contact.
+// La fiche Google Doc et son PDF sont refaits (le PDF garde le même lien). « Refaire la fiche et le PDF » sert après une correction faite à la main dans le Sheet.
+function carteModifierDossier(d) {
+  const boite = carte('Modifier le dossier'); boite.id = 'carte-modifier-dossier';
+  boite.appendChild(el('p', 'meta', 'Pour corriger une info à la place de la personne. La fiche et le PDF sont refaits tout de suite. Chaque changement est noté dans l’onglet « Modifications dossier ».'));
+  const st = el('p', 'compte'); st.setAttribute('role', 'status');
+  const modif = el('button', 'btn', '✏️ Modifier le dossier'); modif.type = 'button'; modif.id = 'dossier-modifier';
+  const refaire = el('button', 'btn btn-doux-clair', '🔄 Refaire la fiche et le PDF'); refaire.type = 'button'; refaire.id = 'fiche-refaire';
+  const zone = el('div', 'accueil-editeur'); zone.hidden = true;
+  const ouvrirPdf = (url) => { if (url) d.fiche_pdf = url; };
+  modif.addEventListener('click', () => {
+    zone.textContent = ''; zone.hidden = false; modif.hidden = true; refaire.hidden = true; st.textContent = '';
+    const champs = {};
+    (d.modif || []).forEach((c) => {
+      const b = el('div', 'champ' + (c.long ? ' large' : ''));
+      const idc = 'dm-' + c.cle;
+      const lab = el('label', '', c.label); lab.setAttribute('for', idc);
+      const saisie = c.long ? el('textarea') : el('input');
+      if (!c.long) saisie.type = 'text'; else saisie.rows = 5;
+      saisie.id = idc; saisie.value = c.valeur || ''; if (c.max) saisie.maxLength = c.max;
+      champs[c.cle] = { saisie: saisie, avant: c.valeur || '' };
+      b.appendChild(lab); b.appendChild(saisie); zone.appendChild(b);
+    });
+    const ok = el('button', 'btn', 'Enregistrer'); ok.type = 'button'; ok.id = 'dossier-enregistrer';
+    const non = el('button', 'btn btn-doux-clair', 'Annuler'); non.type = 'button';
+    non.addEventListener('click', () => { zone.hidden = true; modif.hidden = false; refaire.hidden = false; st.textContent = ''; });
+    ok.addEventListener('click', async () => {
+      const envoi = {};
+      Object.keys(champs).forEach((k) => { const v = champs[k].saisie.value.trim(); if (v !== String(champs[k].avant).trim()) envoi[k] = v; });
+      if (!Object.keys(envoi).length) { st.textContent = 'Rien n’a changé.'; return; }
+      ok.disabled = true; st.textContent = 'Enregistrement, puis la fiche et le PDF sont refaits… (jusqu’à une minute)';
+      let rep = null;
+      try { rep = await appel({ op: 'dossier_modifier_equipe', token: jeton, id: d.id, textes: envoi }, 120000); } catch (e) { rep = null; }
+      ok.disabled = false;
+      if (sessionExpiree(rep)) return;
+      if (rep && rep.ok) {
+        (d.modif || []).forEach((c) => { if (envoi[c.cle] !== undefined) c.valeur = envoi[c.cle]; });
+        zone.hidden = true; modif.hidden = false; refaire.hidden = false;
+        st.textContent = rep.fiche_refaite ? 'Enregistré. La fiche et le PDF sont à jour (même lien). Recharge la fiche pour voir les nouvelles infos.' : 'Enregistré, mais la fiche n’a pas pu être refaite : appuie sur « Refaire la fiche et le PDF ».';
+      } else st.textContent = (rep && rep.error) || "L'enregistrement n'a pas pu se faire.";
+    });
+    zone.appendChild(ok); zone.appendChild(non);
+  });
+  refaire.addEventListener('click', async () => {
+    refaire.disabled = true; st.textContent = 'La fiche et le PDF sont refaits… (jusqu’à une minute)';
+    let rep = null;
+    try { rep = await appel({ op: 'fiche_refaire', token: jeton, id: d.id }, 120000); } catch (e) { rep = null; }
+    refaire.disabled = false;
+    if (sessionExpiree(rep)) return;
+    if (rep && rep.ok) { ouvrirPdf(rep.fiche_pdf); st.textContent = 'La fiche et le PDF sont refaits avec les infos du Sheet (même lien).'; }
+    else st.textContent = (rep && rep.error) || 'La fiche n’a pas pu être refaite.';
+  });
+  if (d.modif && d.modif.length) boite.appendChild(modif);
+  boite.appendChild(refaire); boite.appendChild(st); boite.appendChild(zone);
+  return boite;
+}
 // v3.116 : carte « Changer de pôle » en bas de chaque fiche (candidature ET participant). On choisit le pôle, on VOIT ce qui manquera, puis on valide.
 const POLES_CANDIDATURE = ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'];
 function blocChangerPole(genre, d) {
@@ -5011,6 +5067,7 @@ function dessinerDetail(d, listes, mode) {
   const cartesExtra = [];
   if (genre === 'participant' && d.accueil_possible) cartesExtra.push(carteAccueil(d));
   if (genre === 'participant') (d.groupes || []).forEach((g) => cartesExtra.push(carteGroupe(g)));
+  if (genre === 'participant' && d.suivi_id) cartesExtra.push(carteModifierDossier(d));   // v3.119
   if (genre === 'benevole' && d.motivation) cartesExtra.push(carteMotivation(d.motivation));
   if (genre === 'benevole') { cartesExtra.push(carteInfosBenevole(d)); cartesExtra.push(cartePoleDefinitif(d)); }
   if (genre === 'benevole' && d.contrat_requis) cartesExtra.push(carteContratBenevole(d));
