@@ -1146,7 +1146,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.120-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.121-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -4803,13 +4803,12 @@ function carteAccueil(d) {
 // La fiche Google Doc et son PDF sont refaits (le PDF garde le même lien). « Refaire la fiche et le PDF » sert après une correction faite à la main dans le Sheet.
 function carteModifierDossier(d) {
   const boite = carte('Modifier le dossier'); boite.id = 'carte-modifier-dossier';
-  boite.appendChild(el('p', 'meta', 'Pour corriger une info à la place de la personne. La fiche et le PDF sont refaits tout de suite. Chaque changement est noté dans l’onglet « Modifications dossier ».'));
+  boite.appendChild(el('p', 'meta', 'Ouvre le dossier comme la personne le voit : textes, photos, portraits, technique. Après « Enregistrer », la fiche et le PDF sont refaits (même lien).'));
   const st = el('p', 'compte'); st.setAttribute('role', 'status');
   // v3.120 : le bouton principal ouvre le MÊME lien que celui du participant (textes, photos, portraits, technique, accueil).
   if (d.lien_participant) {
-    const lien = el('a', 'btn', '✏️ Modifier le dossier (textes et photos)'); lien.href = d.lien_participant; lien.target = '_blank'; lien.rel = 'noopener'; lien.id = 'dossier-lien-participant';
+    const lien = el('a', 'btn', '✏️ Modifier le dossier'); lien.href = d.lien_participant; lien.target = '_blank'; lien.rel = 'noopener'; lien.id = 'dossier-lien-participant';
     boite.appendChild(lien);
-    boite.appendChild(el('p', 'meta', 'S’ouvre comme le lien de la personne. Après « Enregistrer », la fiche et le PDF sont refaits (même lien).'));
   }
   const modif = el('button', d.lien_participant ? 'btn btn-doux-clair' : 'btn', d.lien_participant ? '✏️ Corriger un texte ici (sans photos)' : '✏️ Modifier le dossier'); modif.type = 'button'; modif.id = 'dossier-modifier';
   const refaire = el('button', 'btn btn-doux-clair', '🔄 Refaire la fiche et le PDF'); refaire.type = 'button'; refaire.id = 'fiche-refaire';
@@ -4859,7 +4858,7 @@ function carteModifierDossier(d) {
     if (rep && rep.ok) { ouvrirPdf(rep.fiche_pdf); refaire.hidden = true; alertePdf.hidden = true; st.textContent = 'La fiche et le PDF sont refaits avec les infos du Sheet (même lien).'; }
     else st.textContent = (rep && rep.error) || 'La fiche n’a pas pu être refaite.';
   });
-  if (d.modif && d.modif.length) boite.appendChild(modif);
+  if (d.modif && d.modif.length && !d.lien_participant) boite.appendChild(modif);   // v3.121 : un seul bouton quand le lien de la personne existe
   if (d.fiche_a_refaire) {   // seulement quand il sert : PDF absent, ou fiche changée à la main après le PDF
     alertePdf.textContent = 'Le PDF n’est plus à jour avec la fiche.'; boite.appendChild(alertePdf);
     boite.appendChild(refaire);
