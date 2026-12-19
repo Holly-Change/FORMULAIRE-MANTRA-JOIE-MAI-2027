@@ -68,7 +68,7 @@ const REGLAGES_DEFAUT = [
   ['mot_de_passe_equipe', '', "Mot de passe de l'espace équipe. Vide : l'espace est fermé. Le changer déconnecte tout le monde."],
   ['logo_portail', '', "Logo du Portail Festival : nom d'un fichier du dépôt (ex. logo.png) ou adresse https complète."],
   ['image_accueil', '', "Grande image de l'accueil du Portail Festival : nom d'un fichier du dépôt (ex. accueil.jpg) ou adresse https complète."],
-  ['lien_portail', 'https://holly-change.github.io/FORMULAIRE-MANTRA-JOIE-MAI-2027/equipe.html', "Adresse du Portail Festival, mise dans l'email récap de 8h."],
+  ['lien_portail', 'https://portail.festival-mantra-joie.fr/equipe.html', "Adresse du Portail Festival, mise dans l'email récap de 8h."],
   ['recap_actif', 'OUI', "OUI ou NON. Email récap du matin pour chaque référente : rien n'est envoyé s'il n'y a pas de nouvelle candidature dans son pôle."],
   ['email_benevoles', '', "Facultatif : adresse qui reçoit les réponses des bénévoles (réponse à un email bénévole)."],
   ['code_partage_actif', 'OUI', "OUI : le code partagé du dossier final reste accepté, en plus du lien personnel. NON : seul le lien personnel reçu par email ouvre le dossier final."],
@@ -223,7 +223,7 @@ function installerPortail() {
     archiverConditions_();
     const r = lireReglages_();
     const lien = String(r.lien_formulaire_final || '').trim();
-    if (!lien || /script\.google\.com/.test(lien)) eqEcrireReglage_('lien_formulaire_final', 'https://holly-change.github.io/FORMULAIRE-MANTRA-JOIE-MAI-2027/');   // l'adresse du script n'ouvre aucune page
+    if (!lien || /script\.google\.com/.test(lien)) eqEcrireReglage_('lien_formulaire_final', 'https://portail.festival-mantra-joie.fr/');   // l'adresse du script n'ouvre aucune page
     const limite = String(r.date_limite_dossier || '').trim();
     if (!limite || /décembre/i.test(limite)) eqEcrireReglage_('date_limite_dossier', '31 janvier 2027');   // les contrats disent 31 janvier 2027
   } catch (errLiens) { Logger.log('Liens et dates : ' + errLiens.message); }
