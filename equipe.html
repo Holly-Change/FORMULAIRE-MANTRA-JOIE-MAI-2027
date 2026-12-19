@@ -66,6 +66,8 @@ button, input { font: inherit; color: inherit; }
 .btn { display: inline-block; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; cursor: pointer; font-weight: 700; padding: 12px 24px; background: linear-gradient(100deg, #F3C9E0, #D3C3F0); color: #4A1E5E; box-shadow: 0 2px 10px rgba(110, 80, 160, 0.14); }
 .btn:hover { filter: brightness(0.97); box-shadow: 0 3px 14px rgba(110, 80, 160, 0.22); }
 .btn[disabled] { opacity: .6; cursor: wait; }
+a.btn { text-decoration: none; }
+#carte-modifier-dossier .btn { margin: 6px 8px 6px 0; }
 .btn-doux { background: transparent; color: var(--navy); border: 2px solid var(--ligne); padding: 8px 16px; }
 .btn-doux:hover { background: rgba(11, 42, 71, 0.07); filter: none; }
 
@@ -1144,7 +1146,7 @@ li .ico-btn img { width: 24px; height: 24px; }
 </div>
 
 <script>
-const VERSION_PAGE = 'v3.119-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
+const VERSION_PAGE = 'v3.120-2027';   // version de CETTE page : comparée à celle du serveur pour repérer une page restée en mémoire
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec';
 const STATUTS = ['À étudier', 'Accepté', "Liste d'attente", 'Refusé'];
 const STATUTS_BENEVOLES = STATUTS.concat(['Confirmé', 'Désistement']);   // un bénévole peut aussi être confirmé, ou se désister
@@ -4803,7 +4805,13 @@ function carteModifierDossier(d) {
   const boite = carte('Modifier le dossier'); boite.id = 'carte-modifier-dossier';
   boite.appendChild(el('p', 'meta', 'Pour corriger une info à la place de la personne. La fiche et le PDF sont refaits tout de suite. Chaque changement est noté dans l’onglet « Modifications dossier ».'));
   const st = el('p', 'compte'); st.setAttribute('role', 'status');
-  const modif = el('button', 'btn', '✏️ Modifier le dossier'); modif.type = 'button'; modif.id = 'dossier-modifier';
+  // v3.120 : le bouton principal ouvre le MÊME lien que celui du participant (textes, photos, portraits, technique, accueil).
+  if (d.lien_participant) {
+    const lien = el('a', 'btn', '✏️ Modifier le dossier (textes et photos)'); lien.href = d.lien_participant; lien.target = '_blank'; lien.rel = 'noopener'; lien.id = 'dossier-lien-participant';
+    boite.appendChild(lien);
+    boite.appendChild(el('p', 'meta', 'S’ouvre comme le lien de la personne. Après « Enregistrer », la fiche et le PDF sont refaits (même lien).'));
+  }
+  const modif = el('button', d.lien_participant ? 'btn btn-doux-clair' : 'btn', d.lien_participant ? '✏️ Corriger un texte ici (sans photos)' : '✏️ Modifier le dossier'); modif.type = 'button'; modif.id = 'dossier-modifier';
   const refaire = el('button', 'btn btn-doux-clair', '🔄 Refaire la fiche et le PDF'); refaire.type = 'button'; refaire.id = 'fiche-refaire';
   const zone = el('div', 'accueil-editeur'); zone.hidden = true;
   const alertePdf = el('p', 'message ko');
@@ -4812,7 +4820,7 @@ function carteModifierDossier(d) {
     zone.textContent = ''; zone.hidden = false; modif.hidden = true; refaire.hidden = true; st.textContent = '';
     const champs = {};
     (d.modif || []).forEach((c) => {
-      const b = el('div', 'champ' + (c.long ? ' large' : ''));
+      const b = el('div', 'champ-reglage');
       const idc = 'dm-' + c.cle;
       const lab = el('label', '', c.label); lab.setAttribute('for', idc);
       const saisie = c.long ? el('textarea') : el('input');

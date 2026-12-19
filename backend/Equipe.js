@@ -1704,6 +1704,13 @@ function eqFicheTechnique_(o) {
   } catch (err) { return ''; }
 }
 
+function eqLienParticipant_(id, s) {
+  try {
+    const base = String(lireReglages_().lien_formulaire_final || '').trim();
+    return (s && base && selectionAcceptee_(s['Sélection'])) ? lienFinalPour_(id, base) : '';
+  } catch (err) { return ''; }
+}
+
 function eqDetailParticipant_(id, tab) {
   if (!eqIdValide_(id) || eqOngletsParticipants_().indexOf(tab) < 0) return { ok: false, error: 'Participant inconnu.' };
   const o = eqLireOnglet_(tab).filter(function (x) { return String(x.submission_id) === id; })[0];
@@ -1722,7 +1729,8 @@ function eqDetailParticipant_(id, tab) {
     email_pret: suiviId ? eqEmailPret_(suiviId) : null, emails: suiviId ? eqHistorique_(suiviId) : [],
     marque: eqMarquePers_(o.email, o.phone, o.first_name, o.last_name, o.name),
     modif: eqChampsModifiables_(tab, o, pole, suiviId),
-    fiche_a_refaire: eqFicheARefaire_(o.document_url, o.drive_folder)
+    fiche_a_refaire: eqFicheARefaire_(o.document_url, o.drive_folder),
+    lien_participant: eqLienParticipant_(id, s)   // v3.120 : même lien que celui de la personne (photos comprises)
   };
   return { ok: true, detail: detail, listes: SUIVI_LISTES, mode: eqConfig_().mode };
 }
