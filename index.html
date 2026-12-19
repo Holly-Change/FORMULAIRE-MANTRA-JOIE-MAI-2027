@@ -190,6 +190,11 @@ textarea { resize: none; overflow: hidden; min-height: 90px; }
   border-radius: 999px; padding: 9px 16px; cursor: pointer; transition: all .18s;
 }
 .puce:hover { border-color: var(--violet); }
+.mc-formes { display: flex; gap: 12px; }
+.mc-forme { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--ligne, #ddd); border-radius: 14px; background: #fff; cursor: pointer; }
+.mc-forme span { display: block; border: 3px solid var(--violet); border-radius: 4px; }
+.mc-forme.choisie { border-color: var(--magenta); background: #FCE8F3; }
+.mc-forme.choisie span { border-color: var(--magenta); background: rgba(230, 0, 126, .12); }
 .puce.choisie { background: var(--magenta); border-color: var(--magenta); color: #fff; transform: scale(1.04); }
 .duo { display: flex; gap: 8px; }
 .duo .puce { flex: 1; text-align: center; }
@@ -1080,7 +1085,7 @@ html[lang=en] .note-en { display: block; }
       <input type="file" id="mc-fichier" accept="image/*" hidden>
       <div class="recadreur" id="mc-recadreur">
         <p class="aide" id="mc-titre-cadre"></p>
-        <div class="champ" id="mc-format-bloc" style="display:none"><label class="etiquette" for="mc-format">Format de la photo</label><select id="mc-format"><option value="square">Carré</option><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></div>
+        <div class="champ" id="mc-format-bloc" style="display:none"><label class="etiquette">Format de la photo</label><div class="mc-formes" id="mc-formes" role="radiogroup" aria-label="Format de la photo"><button type="button" class="mc-forme" data-f="square" aria-label="Carré" title="Carré"><span style="width:34px;height:34px"></span></button><button type="button" class="mc-forme" data-f="vertical" aria-label="Vertical" title="Vertical"><span style="width:26px;height:40px"></span></button><button type="button" class="mc-forme" data-f="horizontal" aria-label="Horizontal" title="Horizontal"><span style="width:44px;height:28px"></span></button></div><select id="mc-format" hidden><option value="square">Carré</option><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></div>
         <div class="cadre" id="mc-cadre"><img id="mc-img" alt=""><div class="indication">✋ Clique et déplace la photo</div></div>
         <div class="zoom-ligne">
           <span class="zoom-mot">Zoom</span>
@@ -1155,7 +1160,7 @@ function cleStock(nom) { return nom + ':' + DOSSIER; }
    ne jamais les renommer sans changer le script Apps Script aussi.
    ================================================================ */
 const CONFIG = {
-  version:   'v3.121-2027',   // affiche en bas de page, doit correspondre au script
+  version:   'v3.122-2027',   // affiche en bas de page, doit correspondre au script
   festival:  'Festival Mantra Joie',
   scriptUrl: 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec',
   categories: ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'],
@@ -1653,12 +1658,14 @@ $('mc-fichier').onchange = e => {
   chargerImage(e.target, $('mc-img'), () => {
     const t = mcCible;
     $('mc-titre-cadre').textContent = t.type === 'principale' ? 'Recadre ta photo principale.' : (t.type === 'portrait' ? 'Recadre le portrait de ' + t.nom + '.' : 'Recadre ta photo de galerie.');
-    $('mc-format-bloc').style.display = t.type === 'galerie' ? 'block' : 'none'; $('mc-format').value = t.format || 'square';
+    $('mc-format-bloc').style.display = t.type === 'galerie' ? 'block' : 'none'; $('mc-format').value = t.format || 'square'; mcFormesMarquer();
     $('mc-cadre').classList.toggle('vertical', t.format === 'vertical');
     $('mc-recadreur').style.display = 'block'; recMc.demarrer(mcRatio());
     $('mc-recadreur').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 };
+function mcFormesMarquer() { const v = $('mc-format').value; document.querySelectorAll('#mc-formes .mc-forme').forEach(b => { const ok = b.dataset.f === v; b.classList.toggle('choisie', ok); b.setAttribute('aria-pressed', ok ? 'true' : 'false'); }); }
+document.querySelectorAll('#mc-formes .mc-forme').forEach(b => b.addEventListener('click', () => { $('mc-format').value = b.dataset.f; mcFormesMarquer(); $('mc-format').dispatchEvent(new Event('change')); }));
 $('mc-format').addEventListener('change', () => { if (!mcCible || mcCible.type !== 'galerie') return; mcCible.format = $('mc-format').value; $('mc-cadre').classList.toggle('vertical', mcCible.format === 'vertical'); recMc.demarrer(mcRatio()); });
 function mcAnnulerCadre() { $('mc-recadreur').style.display = 'none'; mcCible = null; }
 function mcValiderCadre() {
