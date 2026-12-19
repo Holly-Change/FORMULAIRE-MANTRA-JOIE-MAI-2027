@@ -1098,7 +1098,7 @@ html[lang=en] .note-en { display: block; }
         </div>
       </div>
       <div class="erreur" id="erreur-modifc" role="alert"></div>
-      <p class="aide" id="mc-attente" style="display:none">Enregistrement en cours… avec des photos, cela peut prendre une minute. Ne ferme pas la page.</p>
+      <div class="chargement-poles" id="mc-attente" role="status" style="display:none;margin-top:12px"><span class="tourne" aria-hidden="true"></span><span>Enregistrement en cours… avec des photos, cela peut prendre une minute. Ne ferme pas la page.</span></div>
       <div class="actions"><button type="button" class="btn secondaire" id="btn-mc-annuler">Annuler</button><button type="button" class="btn" id="btn-mc-enregistrer">Enregistrer</button></div>
     </section>
 
@@ -1160,7 +1160,7 @@ function cleStock(nom) { return nom + ':' + DOSSIER; }
    ne jamais les renommer sans changer le script Apps Script aussi.
    ================================================================ */
 const CONFIG = {
-  version:   'v3.122-2027',   // affiche en bas de page, doit correspondre au script
+  version:   'v3.123-2027',   // affiche en bas de page, doit correspondre au script
   festival:  'Festival Mantra Joie',
   scriptUrl: 'https://script.google.com/macros/s/AKfycbzsbDi35dL6iDE5ziBui8ZOuhoL1LCbuMLpQCEeaa2njjiRxBDRiiszFhK0lue9P0v5eA/exec',
   categories: ['Artiste', 'Atelier', 'Bien-être', 'Artisan', "L'Antre deux mondes", 'Stand / Miam Miam', 'Autre'],
@@ -1710,7 +1710,7 @@ async function enregistrerModifContenu() {
   const incomplet = (env.textes.membres_nouveaux || []).filter(p => !String(p.nom || '').trim() || !String(p.bio || '').trim())[0];
   if (incomplet) { erreur('modifc', 'Pour chaque nouvelle personne, écris son nom et sa bio.'); return; }
   if (c.presentation_min && pres.length < c.presentation_min && pres !== (c.textes.post_content || '')) { erreur('modifc', 'La présentation doit faire au moins ' + c.presentation_min + ' caractères (elle en fait ' + pres.length + ').'); return; }
-  const bouton = $('btn-mc-enregistrer'); bouton.disabled = true; $('mc-attente').style.display = 'block';
+  const bouton = $('btn-mc-enregistrer'); bouton.disabled = true; $('mc-attente').style.display = 'flex';
   try {
     const rep = await (await fetch(CONFIG.scriptUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: jsonEd({ kind: 'dossier_modifier_contenu', token: etat.jeton, textes: env.textes, photos: env.photos }) })).json();
     if (rep && rep.ok) { etat.recu = rep.recu; afficherRecu('✅ Modifications enregistrées le ' + rep.date + '. Ta référente est prévenue' + (rep.fiche_refaite ? ' et ta fiche est refaite.' : '.')); }
